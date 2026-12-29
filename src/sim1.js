@@ -1,6 +1,6 @@
 /*SIM-START*/
 /* one-hit version: a clean hit ends the round. Same sword and moves for both sides. */
-const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=60,TMAX=60;
+const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20;
 const ACT={
   idle:{n:'待機',d:'持劍站定'},
   fwd:{n:'前進',d:'走向對手，速度 110'},

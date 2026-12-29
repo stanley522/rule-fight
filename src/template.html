@@ -193,7 +193,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 <section class="box" aria-label="戰鬥畫面">
   <div class="hud">
     <div class="who" id="hpA"><div class="top"><span class="nm">赤</span><span class="pips"></span></div></div>
-    <div><div class="clock" id="clock">60</div><div class="rd" id="rd">第 1 回合</div></div>
+    <div><div class="clock" id="clock">20</div><div class="rd" id="rd">第 1 回合</div></div>
     <div class="who" id="hpB"><div class="top"><span class="nm" id="foeTag">蒼</span><span class="pips"></span></div></div>
   </div>
   <div class="stage"><canvas id="cv" aria-label="擂台"></canvas>
@@ -266,13 +266,20 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 </div></div>
 <div class="page" id="onPg" hidden><div class="pin">
   <div class="ptop"><h2>連線模式</h2><button class="ghost" data-back="1">← 選單</button></div>
-  <div class="tabs" id="onTabs"><button data-tab="rr" aria-pressed="true">循環賽</button><button data-tab="rt" aria-pressed="false">即時對戰</button></div>
-  <div class="onl" id="rrBox">
-    <div class="me"><input id="nick" maxlength="8" placeholder="你的名字" aria-label="你的名字"><button id="pubBtn">交出我的 3 格</button></div>
-    <p id="onSt">交出出場的 3 個模式，電腦讓大家兩兩對打排名。</p>
+  <div class="onl"><div class="me"><input id="nick" maxlength="8" placeholder="你的名字" aria-label="你的名字"></div></div>
+  <div class="tabs" id="onTabs"><button data-tab="rt" aria-pressed="true">即時對戰</button><button data-tab="rr" aria-pressed="false">循環賽</button></div>
+  <div class="onl" id="rtBox">
+    <div class="me"><button id="host2" style="flex:1">開房間・三戰兩勝</button><button id="host3" style="flex:1">開房間・五戰三勝</button></div>
+    <div class="me"><input id="roomIn" maxlength="5" placeholder="朋友的房間代碼" aria-label="房間代碼" autocapitalize="characters" autocomplete="off"><button id="joinBtn">加入</button></div>
+    <p id="rtSt">開房間，把代碼給朋友。比賽中可以換模式。</p>
   </div>
-  <ol id="onList"></ol>
-  <div class="onl" id="rtBox" hidden><p id="rtSt">即時對戰：兩個人同時開著這頁，當下換模式，三戰兩勝或五戰三勝。下一版推出。</p></div>
+  <div class="onl" id="rrBox" hidden>
+    <div class="me"><input id="myCode" readonly aria-label="我的代碼" placeholder="我的代碼"><button id="copyBtn">複製我的代碼</button></div>
+    <div class="me"><input id="codeIn" placeholder="貼上朋友的代碼" aria-label="朋友的代碼" autocomplete="off"><button id="addCode">加入</button></div>
+    <div class="me"><button id="rrGo" style="flex:1">開始循環賽</button></div>
+    <p id="onSt">互相交換代碼，電腦讓大家兩兩對打排名。</p>
+  </div>
+  <ol id="onList" hidden></ol>
 </div></div>
 <div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mnTitle">
   <div class="sheetIn">
@@ -287,7 +294,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
   <details><summary>戰鬥紀錄</summary><div id="log" aria-live="off"></div></details>
 </section>
 
-<div class="foot"><span>一刀版：乾淨命中一刀拿下一回合。整場 60 秒，時間到算平手。比賽中換模式：任一方出手後，或距離上次換模式 10 秒後。</span><span class="row"><button class="ghost" id="sndBtn">音效：開</button> <button class="ghost" id="tutBtn">故事地圖</button></span></div>
+<div class="foot"><span>一刀版：乾淨命中一刀拿下一回合。整場 20 秒，時間到算平手。比賽中換模式：任一方出手後，或距離上次換模式 10 秒後。</span><span class="row"><button class="ghost" id="sndBtn">音效：開</button> <button class="ghost" id="tutBtn">故事地圖</button></span></div>
   </div>
 </div>
 
@@ -334,7 +341,7 @@ const TUTS={
      blue:{style:'弓步劍士',desc:'距離 140～185 就弓步突刺。',st:'mid',r:[R('oprec','ge',0,0,'thrust'),R('dist','bt',140,185,'lunge'),R('always','ge',0,0,'creep')]}},
   /* switching lesson: neither mode wins alone. Wait while he only parries, switch to 劈砍 when he charges */
   7:{title:'第 7 課：換模式',learn:'第二格打開了。',intro:'這個蒼前 5 秒只等你出手，之後會衝過來。',win:'先等，看他衝過來才換劈砍，先砍到他。',why:'他前 5 秒只等你出手再招架。',hint:'這次用第 2 格「等待」開場，看到他衝過來，馬上點第 1 格「劈砍」。',swap:1,modes:[0,1],ok:()=>!!M.swUsed,
-     blue:{style:'沉不住氣的劍士',desc:'前 5 秒只招架，之後衝上來劈。',st:'mid',r:[{cs:[C('time','ge',55),C('opatk')],act:'parry'},R('opstun','ge',0,0,'thrust'),{cs:[C('time','ge',55)],act:'idle'},R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}}
+     blue:{style:'沉不住氣的劍士',desc:'前 5 秒只招架，之後衝上來劈。',st:'mid',r:[{cs:[C('time','ge',15),C('opatk')],act:'parry'},R('opstun','ge',0,0,'thrust'),{cs:[C('time','ge',15)],act:'idle'},R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}}
 };
 const NT=7;
 /* story: one opponent per stop on the way up the mountain; each tests one idea; first to 2 wins */
@@ -387,7 +394,7 @@ $('sndBtn').onclick=()=>{S.snd=!S.snd;$('sndBtn').textContent='音效：'+(S.snd
 /* ---------- state ---------- */
 let M={sc:{A:0,B:0},rd:0,wait:0},F=newFight(),running=false,acc=0,last=performance.now(),logN=0,gkey='',paused=false;
 const locked=()=>running||(F.t>0&&!F.over)||M.wait>0;
-const NEED=()=>S.tut?1:S.play==='online'?3:2;
+const NEED=()=>S.tut?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
 function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');F.t0=M.tb;logN=0;logEl.textContent=''}
 const mt=()=>M.tb+F.t,atk=()=>M.ab+(F.atk||0);
 const inMatch=()=>!S.tut&&(F.t>0||M.rd>0)&&!M.done;
@@ -400,25 +407,29 @@ function tip(t){$('tip').textContent=t||'';const e=$('edTip');e.textContent=S.tu
 
 function reset(){M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};
   /* each lesson starts from the default mode it teaches, so old edits can't change the result; lesson 1 always does */
-  M.swUsed=false;
+  M.swUsed=false;M.swB=0;M.aSwB=0;
   if(S.tut){const T=TUTS[S.tut];S.blue=clone(T.blue);if(S.tut===1||!S.tried){S.sel=T.sel;S.modes[T.sel]=clone(MODES[T.sel])}for(let i=1;i<6;i++)S.modes[i]=T.swap&&i===1?clone(WAIT_MODE):null;if(!S.modes[S.sel])S.sel=0}
   else{if(!S.load.some(x=>x!=null&&S.modes[x]))S.load=[S.modes.findIndex(m=>m),null,null];S.load=S.load.map(x=>x!=null&&S.modes[x]?x:null);if(!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)}
   if(S.tut);else if(S.play==='story')S.blue=storyBlue(S.storyCur);
   else if(S.play==='free')S.blue=gauntBlue(S.gaunt.stage);
-  else if(S.play==='online'&&S.blue.modes){S.blue.mi=0;S.blue.r=compile(S.blue.modes[0])}
+  else if(S.play==='online'&&S.blue.modes){S.blue.mi=S.blue.modes.findIndex(m=>m);S.blue.r=compile(S.blue.modes[S.blue.mi])}
+  else if(S.play==='live'&&LIVE&&LIVE.foe)setFoe();
   newRound(true);running=false;paused=false;acc=0;logN=0;logEl.textContent='';$('play').textContent='開始';$('stats').textContent='';
   if(S.tut){S.prompted=false;S.blue=clone(TUTS[S.tut].blue)}
   idle();renderAll()}
 function idle(){
   if(S.tut){const T=TUTS[S.tut];msg(T.title,S.tried?'':(T.learn?T.learn+' ':'')+T.intro,'開始',go,S.tried?'':'跳過教學',skipTut);tutTip()}
   else if(S.play==='story'){const c=STORY[S.storyCur];msg(`第 ${S.storyCur+1} 關・${c.n}`,c.line,'開始',go,'出場模式',openLib);tip('')}
+  else if(S.play==='live'){if(!LIVE)return;const fmt=LIVE.best===3?'五戰三勝':'三戰兩勝';
+    if(LIVE.role==='host')msg('對手：'+LIVE.foe.name,`${fmt}・你是赤（左）・比賽中可以換模式`,'開始',liveStart,'出場模式',openLib);
+    else msg('對手：'+LIVE.foe.name,`${fmt}・你是蒼（右）・等房主按開始`,'',null,'出場模式',openLib);tip('')}
   else if(S.play==='online'){msg('挑戰 '+S.blue.style,'他輸一回合就換下一個模式。先拿 3 本贏。','開始',go,'回列表',()=>showPage('onPg'));tip('')}
   else{const g=S.gaunt;msg(`第 ${g.stage} 關`,`對手：${S.blue.style.replace(/^第 \d+ 關・/,'')}。還有 ${g.lives} 次機會。${g.best?`最佳：第 ${g.best} 關。`:''}`,'開始',go,'出場模式',openLib);tip('')}
 }
 function go(){audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
 function pause(){running=false;$('play').textContent='繼續';renderAll()}
-$('play').onclick=()=>{if(running)pause();else go()};
-$('reset').onclick=reset;
+$('play').onclick=()=>{if(isGuest()){tip('房主控制開始。');return}if(S.play==='live'&&!running&&!(F.t>0&&!F.over)){liveStart();return}if(running)pause();else go()};
+$('reset').onclick=()=>{if(S.play==='live'){tip('連線對戰中不能重來。');return}reset()};
 $('newFoe').onclick=()=>{if(S.tut)return;S.blue=designBlue(Math.random);save();reset()};
 
 function lvUp(){return ''}
@@ -453,6 +464,8 @@ function finish(){
       if(i<STORY.length-1)msg(`過關！（${M.sc.A} : ${M.sc.B}）`,c.win,'下一關',()=>storyGo(i+1),'回地圖',()=>showPage('storyPg'));
       else msg('通關！',c.win,'回選單',()=>showPage('home'))}
     else msg(t,(c.tip?c.tip+' ':'')+'換個模式，或按「編輯」改規則。','再挑戰',()=>{reset();go()},'回地圖',()=>showPage('storyPg'));
+  }else if(S.play==='live'){
+    const sc=`（${M.sc.A} : ${M.sc.B}）`;msg(w==='A'?'你贏了！'+sc:w==='B'?'你輸了'+sc:t,'','再來一場',liveStart,'出場模式',openLib);send({t:'msg',title:w==='A'?'你輸了'+sc:w==='B'?'你贏了！'+sc:t,p:'等房主開下一場。'});
   }else if(S.play==='online'){
     if(w==='A')S.onW++;else if(w==='B')S.onL++;onRecord();
     msg(t,w==='A'?'贏了！':'換個模式，或按「編輯」改規則再試。','再挑戰',()=>{reset();go()},'回列表',()=>showPage('onPg'));
@@ -491,13 +504,14 @@ function hud(){
   $('els').closest('.els').classList.toggle('on',running&&a.rule===cur().length);
   document.querySelectorAll('#foeRules li').forEach((el,i)=>el.classList.toggle('on',running&&i===b.rule));
   const chg=charging();if(chg&&!M.chgTip){M.chgTip=1;tip('蒼衝過來了！現在點第 1 格「劈砍」。')}
-  const k=[running,!!F.over,!F.t,S.sel,S.lvl,paused,Math.ceil(swLeft()),M.rd,chg].join();if(k!==gkey){gkey=k;renderAll()}
+  const k=[running,!!F.over,!F.t,S.sel,S.lvl,paused,Math.ceil(swLeft()),M.rd,chg,LIVE?LIVE.bl+'/'+LIVE.bmi:''].join();if(k!==gkey){gkey=k;renderAll()}
 }
 function loop(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(running&&!F.over){acc+=dt*S.speed;while(acc>=DT&&!F.over&&running){step(F,rules(),S.tut?FIXED:Math.random);acc-=DT}if(F.over)roundEnd()}
   else if(running&&M.wait>0){const sm=F.kill&&F.kill.t<1.3?.22:1;M.wait-=dt*(sm<1?.6:1);let k=dt*S.speed*sm;while(k>0){step(F,rules(),Math.random);k-=DT}if(M.wait<=0){if(M.end)finish();else{newRound();tip('')}}}
   for(const x of F.fx)x.life-=dt*1.2;F.fx=F.fx.filter(x=>x.life>0);
+  if(S.play==='live')liveSnap(now);
   draw(F,now/1000);hud();
   requestAnimationFrame(loop);
 }
@@ -507,6 +521,7 @@ const charging=()=>S.tut===7&&running&&!F.over&&S.sel===1&&mt()>=5;
 const tutMode=i=>!S.tut||(TUTS[S.tut].modes||[0]).includes(i);
 /* ---------- modes ---------- */
 function renderModes(){
+  if(isGuest())return renderGuestModes();
   const left=Math.ceil(swLeft()),L=loadNow(),open=slotsOpen();
   $('modes').innerHTML=[0,1,2].map(k=>{const i=L[k],m=i!=null?S.modes[i]:null,lab=`第 ${k+1} 格`;
     if(k>=open)return`<button class="mode tlock" disabled><span class="no">${lab}</span><span class="mn">🔒</span><span class="md">還沒打開</span></button>`;
@@ -515,6 +530,12 @@ function renderModes(){
     const pulse=(charging()&&i===0)||(S.tut===7&&!running&&!F.t&&S.tried&&S.sel===0&&i===1);
     return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${m.r.length||m.d!=='自己設計'?esc(m.d):'空白'}</span></button>`}).join('');
 }
+function renderGuestModes(){const ms=myLoaded(),inM=F.t>0&&!F.over,left=inM?LIVE.bl:0;
+  $('modes').innerHTML=[0,1,2].map(k=>{const m=ms[k],lab=`第 ${k+1} 格`;
+    if(!m)return`<button class="mode empty" data-slot="${k}"${inM?' disabled':''}><span class="no">${lab}</span><span class="mn">＋</span><span class="md">待新增</span></button>`;
+    if(left>0&&k!==LIVE.bmi)return`<button class="mode cool" data-g="${k}" aria-disabled="true"><span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${left} 秒後可換</span></button>`;
+    return`<button class="mode" data-g="${k}" aria-pressed="${k===LIVE.bmi}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">你是蒼</span></button>`}).join('')}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||!isGuest())return;e.stopImmediatePropagation();const k=+b.dataset.g;if(LIVE.bl>0&&F.t>0&&!F.over&&k!==LIVE.bmi){tip(`還不能換：等任一方出手，或再等 ${LIVE.bl} 秒。`);return}LIVE.bmi=k;send({t:'sw',i:k});renderModes()},true);
 $('modes').onclick=e=>{
   const b=e.target.closest('[data-m],[data-slot]');if(!b||b.disabled)return;const i=+b.dataset.m;
   if(b.dataset.slot!=null){if(locked()){tip('比賽中不能換出場模式，打完或按「重來」再換。');return}openLib(+b.dataset.slot);return}
@@ -576,7 +597,7 @@ function renderLib(){
     const k=S.load.indexOf(i);
     return`<li class="${k>=0?'on':''}"><div><b>${esc(m.n)}</b><span>${m.r.length+'條規則・其他就'+esc(ACT[m.els]?.n||'')}</span></div><button class="ld" data-ld="${i}" aria-pressed="${k>=0}">${k>=0?'第 '+(k+1)+' 格':'出場'}</button><button data-ed="${i}">編輯</button></li>`}).join('');
 }
-$('libClose').onclick=()=>{$('libSh').hidden=true;renderAll();if(!F.t&&!F.over)idle()};
+$('libClose').onclick=()=>{$('libSh').hidden=true;if(isGuest())send({t:'mods',modes:myLoaded()});renderAll();if(!F.t&&!F.over)idle()};
 $('libSh').addEventListener('click',e=>{
   if(e.target.id==='libSh'){$('libClose').click();return}
   const t=e.target.closest('button');if(!t)return;
@@ -629,7 +650,8 @@ $('picker').addEventListener('click',e=>{
 const condText=q=>{const c=CONDS[q.c]||CONDS.always;return c.num?`${c.n} ${q.op==='bt'?`介於 ${+q.a} 到 ${+q.b}`:`${OPS[q.op]} ${+q.a}`}`:c.n};
 const ruleText=r=>`如果 ${esc((r.cs?r.cs.map(condText).join(' 且 ')||'一律':condText(r)))}，就 <em>${esc(ACT[r.act]?.n||'')}</em>`;
 function renderFoe(){
-  $('foeName').textContent='蒼・'+S.blue.style;$('foeDesc').textContent=S.blue.desc+` 架勢：${LINE[S.blue.st||'mid']}。`;$('foeTag').textContent='蒼・'+S.blue.style;
+  $('hpA').querySelector('.nm').textContent=isGuest()?'赤・'+LIVE.foe.name:'赤';
+  $('foeName').textContent='蒼・'+S.blue.style;$('foeDesc').textContent=S.blue.desc+` 架勢：${LINE[S.blue.st||'mid']}。`;$('foeTag').textContent=isGuest()?'蒼・你':'蒼・'+S.blue.style;
   $('foeRules').innerHTML=S.blue.r.map(r=>`<li>${ruleText(r)}</li>`).join('');
   const show=S.peek||!!F.over;$('foeCard').classList.toggle('covered',!show);
   $('peek').textContent=S.peek?'蓋起來':'偷看規則';
@@ -653,7 +675,7 @@ $('tutBtn').onclick=()=>showPage('storyPg');
 const _oldTut=()=>{const keep={speed:S.speed,modes:S.userModes||S.modes,fall:S.fall,snd:S.snd};S=fresh();S.speed=keep.speed;S.fall=keep.fall;S.snd=keep.snd;S.userModes=keep.modes;S.modes=clone(DEF_MODES);$('menu').hidden=true;save();speedUI();reset()};
 
 /* ---------- pages: home menu, story map, online ---------- */
-function showPage(id){if(running)pause();for(const p of ['home','storyPg','onPg'])$(p).hidden=p!==id;$('menu').hidden=true;
+function showPage(id){if(running)pause();if(S.play==='live'&&id!=='onPg')endLive();if(S.play==='live'&&id==='onPg'&&LIVE&&LIVE.lost)endLive();for(const p of ['home','storyPg','onPg'])$(p).hidden=p!==id;$('menu').hidden=true;
   if(id==='home'){$('goStory').classList.toggle('hi',S.storyMax<STORY.length);$('storySub').textContent=S.storyMax?`已過 ${Math.min(S.storyMax,STORY.length)} / ${STORY.length} 關`:'跟師父學招，一路打上本堂';$('freeSub').textContent=S.gaunt.best?`最佳：第 ${S.gaunt.best} 關・每關 3 次機會`:'一關一個新對手，每關 3 次機會'}
   if(id==='storyPg')renderChap();
   if(id==='onPg')openOnline();
@@ -674,19 +696,18 @@ $('home').onclick=e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(!g)re
   else if(g==='online')showPage('onPg')};
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showPage('home'));
 $('homeBtn').onclick=()=>showPage('home');
-/* online: everyone signed in reads all builds; each person writes only their own (builds/<their id>) */
-let DB=null,ME=null,onRows=[];
-const onSt=t=>{$('onSt').textContent=t};
-async function dbReady(){if(DB&&ME)return true;if(!window.claude?.use)return false;try{DB=await claude.use('db');const u=await claude.use('user');ME=u?await u.id():null}catch(e){DB=null}return !!(DB&&ME)}
-async function openOnline(){
-  $('nick').value=S.nick||'';onSt('連線中…');$('onList').innerHTML='';
-  if(!await dbReady()){onSt('這裡沒辦法連線：要在 Claude 登入後開這個頁面。');return}
-  let done=false;const to=setTimeout(()=>{if(!done)onSt('連不上，等一下再試。')},10000);
-  try{const q=await DB.collection('builds').limit(40).get();done=true;clearTimeout(to);
-    onRows=q.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r&&Array.isArray(r.modes)).map(r=>({id:r.id,name:String(r.name||'無名').slice(0,8),modes:cleanModes(r.modes),at:+r.at||0})).filter(r=>r.modes.some(m=>m));
-    renderOn();roundRobin()}
-  catch(e){done=true;clearTimeout(to);onSt('讀取失敗，等一下再試。')}
-}
+/* ---------- online ---------- */
+const onSt=t=>{$('onSt').textContent=t},rtSt=t=>{$('rtSt').textContent=t};
+const myName=()=>($('nick').value.trim()||S.nick||'').slice(0,8);
+const myLoaded=()=>cleanModes(S.load.map(i=>i!=null?S.modes[i]:null));
+/* build codes: name + the 3 battle modes, as text friends can paste */
+const toCode=()=>'RF1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:myName()||'無名',m:myLoaded()}))));
+function fromCode(t){try{t=String(t).trim();if(!t.startsWith('RF1:'))return null;const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));const modes=cleanModes(o.m);if(!modes.some(m=>m))return null;return{name:String(o.n||'無名').slice(0,8),modes,id:hashStr(t)}}catch(e){return null}}
+function openOnline(){$('nick').value=S.nick||'';$('myCode').value=toCode();S.rr=S.rr||[];renderOn(false);onSt(S.rr.length?'加好朋友的代碼後，按「開始循環賽」。':'互相交換代碼，電腦讓大家兩兩對打排名。')}
+$('nick').addEventListener('input',()=>{S.nick=myName();save();$('myCode').value=toCode()});
+$('copyBtn').onclick=async()=>{const c=toCode();$('myCode').value=c;try{await navigator.clipboard.writeText(c);onSt('已複製，傳給朋友。')}catch(e){$('myCode').select();onSt('長按上面的代碼複製。')}};
+$('addCode').onclick=()=>{const b=fromCode($('codeIn').value);if(!b){onSt('這個代碼看不懂，請整段貼上。');return}S.rr=(S.rr||[]).filter(x=>x.id!==b.id);S.rr.push(b);if(S.rr.length>15)S.rr.shift();$('codeIn').value='';save();renderOn(false);onSt(`加入了 ${b.name}。`)};
+$('rrGo').onclick=()=>{if(!(S.rr||[]).length){onSt('先加至少一個朋友的代碼。');return}roundRobin()};
 /* one simulated match between two builds: each side opens with its first mode and moves to its next mode after losing a round */
 function playBuild(ma,mb,rng){
   const pick=(ms,i)=>{for(let k=1;k<=ms.length;k++){const j=(i+k)%ms.length;if(ms[j])return j}return i};
@@ -695,41 +716,102 @@ function playBuild(ma,mb,rng){
     while(!F.over)step(F,rr,rng);t0+=F.t;rd++;if(F.over==='A'){sc.A++;ib=pick(mb,ib)}else if(F.over==='B'){sc.B++;ia=pick(ma,ia)}}
   return sc.A>=3?'A':sc.B>=3?'B':'D';
 }
-/* round robin: every pair plays 3 simulated matches with a fixed seed, so everyone sees the same table */
-let rrRun=0;
+const hashStr=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+/* round robin: every pair plays 3 simulated matches (fixed seeds, so the same codes give the same table) */
+let onRows=[],rrRun=0;
 function roundRobin(){
-  const run=++rrRun,rows=onRows,pairs=[];for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++)pairs.push([i,j]);
-  rows.forEach(r=>{r.w=0;r.l=0;r.d=0});if(!pairs.length){renderOn();return}
-  let p=0;onSt(`模擬中… 0 / ${pairs.length} 組`);
-  const tick=()=>{if(run!==rrRun)return;const end=Math.min(pairs.length,p+6);
-    for(;p<end;p++){const[i,j]=pairs[p],a=rows[i],b=rows[j];for(let g=0;g<3;g++){const rng=seeded(hashStr(a.id+'|'+b.id+'|'+g+'|'+a.at+'|'+b.at));const res=playBuild(a.modes,b.modes,rng);if(res==='A'){a.w++;b.l++}else if(res==='B'){b.w++;a.l++}else{a.d++;b.d++}}}
-    if(p<pairs.length){onSt(`模擬中… ${p} / ${pairs.length} 組`);setTimeout(tick,0)}else{rows.sort((x,y)=>(y.w-y.l)-(x.w-x.l)||y.w-x.w);renderOn(true)}};
+  const run=++rrRun;onRows=[{name:(myName()||'無名'),modes:myLoaded(),id:hashStr(toCode()),me:1},...S.rr.map(r=>({...r}))];
+  const rows=onRows,pairs=[];for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++)pairs.push([i,j]);
+  rows.forEach(r=>{r.w=0;r.l=0;r.d=0});let p=0;$('rrGo').disabled=true;
+  const tick=()=>{if(run!==rrRun)return;const end=Math.min(pairs.length,p+4);
+    for(;p<end;p++){const[i,j]=pairs[p],a=rows[i],b=rows[j];for(let g=0;g<3;g++){const res=playBuild(a.modes,b.modes,seeded(hashStr(a.id+'|'+b.id+'|'+g)));if(res==='A'){a.w++;b.l++}else if(res==='B'){b.w++;a.l++}else{a.d++;b.d++}}}
+    if(p<pairs.length){onSt(`模擬中… ${p} / ${pairs.length} 組`);setTimeout(tick,0)}
+    else{rows.sort((x,y)=>(y.w-y.l)-(x.w-x.l)||y.w-x.w);renderOn(true);$('rrGo').disabled=false;onSt(`排名：每兩人模擬 3 場（五戰三勝），共 ${rows.length} 人。`)}};
   setTimeout(tick,0);
 }
-const hashStr=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 function renderOn(ranked){
-  const L=$('onList');L.innerHTML='';
-  if(!onRows.length){onSt('還沒有人交出模式。你可以當第一個。');return}
-  if(ranked)onSt(onRows.length<2?'至少要 2 個人才能排名。':`排名：每兩人電腦模擬 3 場（五戰三勝），共 ${onRows.length} 人。`);
-  onRows.forEach((r,k)=>{const li=document.createElement('li');if(r.id===ME)li.className='mine';
-    const nm=document.createElement('span');nm.className='nm';nm.textContent=`${ranked?k+1+'. ':''}${r.name}${r.id===ME?'（你）':''}`;
-    const rec=document.createElement('span');rec.className='rec';rec.textContent=ranked?`${r.w} 勝 ${r.l} 敗${r.d?' '+r.d+' 和':''}`:'';
-    li.append(nm,rec);
-    if(r.id!==ME){const b=document.createElement('button');b.textContent='挑戰';b.onclick=()=>onFight(r);li.append(b)}
+  const L=$('onList');L.innerHTML='';const rows=ranked?onRows:[{name:(myName()||'無名'),me:1},...(S.rr||[])];
+  rows.forEach((r,k)=>{const li=document.createElement('li');if(r.me)li.className='mine';
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=`${ranked?k+1+'. ':''}${r.name}${r.me?'（你）':''}`;
+    const rec=document.createElement('span');rec.className='rec';rec.textContent=ranked?`${r.w} 勝 ${r.l} 敗${r.d?' '+r.d+' 和':''}`:'';li.append(nm,rec);
+    if(!r.me){const b=document.createElement('button');b.textContent='挑戰';b.onclick=()=>onFight(r);li.append(b);
+      if(!ranked){const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','移除');x.onclick=()=>{S.rr=S.rr.filter(q=>q.id!==r.id);save();renderOn(false)};li.append(x)}}
     L.append(li)});
 }
 function onFight(r){const modes=r.modes;const first=modes.findIndex(m=>m);if(first<0)return;
-  leaveTut();S.play='online';S.blue={style:r.name,desc:'玩家的模式，輸一回合就換下一個。',st:'mid',modes,mi:first,r:compile(modes[first])};save();hidePages();reset()}
-$('pubBtn').onclick=async()=>{
-  const n=$('nick').value.trim().slice(0,8);if(!n){onSt('先輸入你的名字。');$('nick').focus();return}
-  const mine=S.load.map(i=>i!=null?S.modes[i]:null);
-  if(!mine.some(m=>m&&m.r.length)){onSt('先在出場的模式裡寫至少一條規則。');return}
-  if(!await dbReady()){onSt('這裡沒辦法連線：要在 Claude 登入後開這個頁面。');return}
-  S.nick=n;save();onSt('交出中…');$('pubBtn').disabled=true;
-  try{await DB.doc('builds/'+ME).set({name:n,modes:cleanModes(mine),at:Date.now()});S.pub=true;save();openOnline()}
-  catch(e){onSt('交不出去：這個頁面的擁有者要先在「分享」把你加成可以編輯的人。')}
-  $('pubBtn').disabled=false};
+  leaveTut();S.play='online';S.blue={style:r.name,desc:'朋友的模式，輸一回合就換下一個。',st:'mid',modes,mi:first,r:compile(modes[first])};save();hidePages();reset()}
 $('onTabs').onclick=e=>{const t=e.target.dataset.tab;if(!t)return;$('onTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('rrBox').hidden=t!=='rr';$('onList').hidden=t!=='rr';$('rtBox').hidden=t!=='rt'};
+
+/* ---------- real-time match over peer-to-peer (PeerJS): the host runs the fight, the friend sends mode switches and draws what the host sends ---------- */
+let LIVE=null,fxN=0;
+const isGuest=()=>S.play==='live'&&LIVE&&LIVE.role==='guest';
+const ROOMC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PFX='rulefight1hit-';
+function loadPeer(){return new Promise((ok,no)=>{if(window.Peer)return ok();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>window.Peer?ok():no();sc.onerror=no;document.head.append(sc)})}
+function endLive(){if(LIVE){try{LIVE.conn&&LIVE.conn.close()}catch(e){}try{LIVE.peer&&LIVE.peer.destroy()}catch(e){}}LIVE=null}
+function needName(){const n=myName();if(!n){rtSt('先輸入你的名字。');$('nick').focus();return null}S.nick=n;save();return n}
+async function hostRoom(best){
+  if(!needName())return;endLive();rtSt('開房間中…');
+  try{await loadPeer()}catch(e){rtSt('連不上連線服務，等一下再試。');return}
+  const code=Array.from({length:5},()=>ROOMC[Math.floor(Math.random()*ROOMC.length)]).join('');
+  const L=LIVE={role:'host',best,code,peer:new Peer(PFX+code),conn:null,bsel:0,ls:0};
+  L.peer.on('open',()=>{if(LIVE===L)rtSt(`房間代碼：${code}　把代碼給朋友，等他加入…`)});
+  L.peer.on('connection',c=>{if(LIVE!==L||L.conn){try{c.close()}catch(e){}return}L.conn=c;wire(c)});
+  L.peer.on('error',e=>{if(LIVE!==L)return;if(e.type==='unavailable-id')hostRoom(best);else rtSt('連線出錯（'+e.type+'），再開一次房間試試。')});
+}
+async function joinRoom(){
+  const code=$('roomIn').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(code)){rtSt('房間代碼是 5 個字。');return}
+  if(!needName())return;endLive();rtSt('連線中…');
+  try{await loadPeer()}catch(e){rtSt('連不上連線服務，等一下再試。');return}
+  const L=LIVE={role:'guest',code,peer:new Peer(),conn:null,bl:0,bmi:0,best:2};
+  L.peer.on('open',()=>{if(LIVE!==L)return;const c=L.peer.connect(PFX+code,{reliable:true});L.conn=c;wire(c)});
+  L.peer.on('error',e=>{if(LIVE!==L)return;rtSt(e.type==='peer-unavailable'?'找不到這個房間，檢查代碼。':'連線出錯（'+e.type+'），再試一次。')});
+  setTimeout(()=>{if(LIVE===L&&!L.foe)rtSt('還沒連上。兩邊都要開著這頁；有些網路擋連線，可以換 Wi-Fi 或行動網路試試。')},12000);
+}
+function wire(c){
+  c.on('open',()=>send({t:'hi',name:S.nick,modes:myLoaded(),best:LIVE&&LIVE.best}));
+  c.on('data',onData);c.on('close',liveLost);c.on('error',liveLost);
+}
+function send(o){try{if(LIVE&&LIVE.conn&&LIVE.conn.open)LIVE.conn.send(o)}catch(e){}}
+function liveLost(){if(!LIVE||LIVE.lost)return;LIVE.lost=1;if(S.play==='live'){running=false;msg('對方離線了','','回連線',()=>showPage('onPg'))}else rtSt('連線中斷了。')}
+const n3=v=>Math.round((+v||0)*100)/100;
+const FKEYS=['x','y','el','flash','hp','dying','mv','ft','stun','zan'];
+const SAFE_ACT=a=>ACT[a]||['air','down','stun','getup'].includes(a)?a:'idle';
+function onData(o){
+  if(!LIVE||!o||typeof o!=='object')return;
+  if(o.t==='hi'){LIVE.foe={name:String(o.name||'朋友').slice(0,8)||'朋友',modes:cleanModes(o.modes)};if(LIVE.role==='guest')LIVE.best=o.best===3?3:2;enterLive();return}
+  if(LIVE.role==='host'){
+    if(o.t==='mods'&&!running&&!(F.t>0&&!F.over)){LIVE.foe.modes=cleanModes(o.modes);setFoe();renderFoe()}
+    else if(o.t==='sw'){const k=o.i|0;const ms=LIVE.foe.modes;if(k<0||k>2||!ms[k])return;
+      if(running&&F.t>0&&!F.over){if(swLeftB()>0)return;M.swB=mt();M.aSwB=atk();say(F,'sys',`蒼切換到「${ms[k].n}」`)}
+      LIVE.bsel=k;S.blue.mi=k;S.blue.r=compile(ms[k]);renderFoe()}
+    return}
+  /* guest */
+  if(o.t==='start'){msg();LIVE.bmi=LIVE.bmi||0;F=newFight(true);M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};renderAll()}
+  else if(o.t==='msg'){msg(String(o.title||'').slice(0,40),String(o.p||'').slice(0,80),'',null,'出場模式',openLib)}
+  else if(o.t==='snap'){
+    if(o.rd!==M.rd){F.kill=null;F.fx=[];F.f.forEach(f=>f._tr=[])}
+    M.sc={A:o.sc?.A|0,B:o.sc?.B|0};M.rd=o.rd|0;M.tb=n3(o.tb);F.t=n3(o.ft);F.over=['A','B','D','T'].includes(o.over)?o.over:null;LIVE.bl=o.bl|0;LIVE.bmi=Math.max(0,Math.min(2,o.bmi|0));
+    (o.f||[]).slice(0,2).forEach((q,i)=>{const f=F.f[i];for(const k of FKEYS)f[k]=n3(q[k]);f.act=SAFE_ACT(q.act);f.phase=['wind','rec'].includes(q.phase)?q.phase:null;f.dir=q.dir<0?-1:1;f.st=['high','mid','low'].includes(q.st)?q.st:'mid';f.fall='stand'});
+    for(const x of (o.fx||[]).slice(0,8))F.fx.push({x:n3(x.x),y:0,v:typeof x.v==='number'?x.v:String(x.v).slice(0,6),w:!!x.w,g:!!x.g,k:!!x.k,life:n3(x.life)});
+    if(o.kill){if(!F.kill||F.kill.by!==o.kill.by)F.kill={x:n3(o.kill.x),by:o.kill.by==='B'?'B':'A',line:['high','mid','low'].includes(o.kill.line)?o.kill.line:'mid',t:0,pend:!!o.kill.pend};else F.kill.pend=!!o.kill.pend}else F.kill=null;
+  }
+}
+function setFoe(){const ms=LIVE.foe.modes,k=ms[LIVE.bsel]?LIVE.bsel:ms.findIndex(m=>m);LIVE.bsel=Math.max(0,k);S.blue={style:LIVE.foe.name,desc:'朋友',st:'mid',modes:ms,mi:LIVE.bsel,r:compile(ms[LIVE.bsel])}}
+function enterLive(){
+  leaveTut();S.play='live';hidePages();
+  if(LIVE.role==='host'){setFoe();reset()}
+  else{S.blue={style:LIVE.foe.name,desc:'朋友（房主）',st:'mid',r:[]};F=newFight(true);M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};idle();renderAll()}
+}
+function liveStart(){if(!LIVE||LIVE.lost)return;setFoe();reset();send({t:'start'});go()}
+const swLeftB=()=>{if(!(F.t>0||M.rd>0)||M.done)return 0;if(atk()>(M.aSwB||0))return 0;return Math.max(0,10-(mt()-(M.swB||0)))};
+function liveSnap(now){
+  if(!LIVE||LIVE.role!=='host'||!LIVE.conn||now-LIVE.ls<(running?45:150))return;LIVE.ls=now;
+  const fx=[];for(const x of F.fx)if(!x.sid){x.sid=++fxN;fx.push({x:n3(x.x),v:x.v,w:x.w?1:0,g:x.g?1:0,k:x.k?1:0,life:n3(x.life)})}
+  send({t:'snap',rd:M.rd,sc:M.sc,tb:n3(M.tb),ft:n3(F.t),over:F.over,bl:Math.ceil(swLeftB()),bmi:LIVE.bsel,
+    f:F.f.map(f=>{const q={act:f.act,phase:f.phase,dir:f.dir,st:f.st};for(const k of FKEYS)q[k]=n3(f[k]);return q}),fx,
+    kill:F.kill?{x:n3(F.kill.x),by:F.kill.by,line:F.kill.line,pend:F.kill.pend?1:0}:null});
+}
+$('host2').onclick=()=>hostRoom(2);$('host3').onclick=()=>hostRoom(3);$('joinBtn').onclick=joinRoom;
 function onRecord(){save()}
 
 const h=window.claude?.hot;
