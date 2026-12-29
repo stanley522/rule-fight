@@ -180,7 +180,8 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 #libList li.empty{padding:0;background:transparent}#libList li.empty button{flex:1;border-style:dashed;background:transparent;color:var(--mute)}
 .skip{background:transparent;border-style:dashed;color:var(--mute);font-size:14px;min-height:40px;flex:none}
 .pktabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.pktabs button{flex:none;min-height:38px;border-radius:999px;font-size:15px}.pktabs button[aria-pressed=true]{background:var(--gold);color:#1a1a1a;border-color:var(--gold)}
-.actb{flex:1;text-align:start;background:#0c1126;min-height:42px}.actb:disabled{opacity:.6}
+.actb{flex:1 1 0;text-align:start;background:#0c1126;min-height:42px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.rule .ln.m{justify-content:flex-end;gap:6px}.rule .ln.m::before{content:none}.rule .ln.m button{min-height:36px;min-width:40px;background:transparent}.actb:disabled{opacity:.6}
 .agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.agrid button{min-height:52px;display:grid;align-content:center;line-height:1.2;text-align:center}.agrid button small{font-size:12px;color:var(--mute);font-weight:400}.agrid button[aria-pressed=true]{border-color:var(--gold)}
 .msg .b2{background:transparent;color:var(--mute);border-color:var(--line);min-width:0;font-size:14px;min-height:38px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -222,8 +223,8 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
     <fieldset id="ed">
       <label class="fallrow">模式名稱<input id="mname" maxlength="6" aria-label="模式名稱"></label>
       <div class="preset" id="presetRow"><select id="preset" aria-label="套用套路"></select><button id="apply">套用</button></div>
-      <p class="hint">由上往下檢查，第一條「條件全部成立、動作沒在冷卻」的規則會執行；一條規則可以有好幾個條件（全部成立才算）。都不成立就做「其他情況」。</p>
-      <p class="order" id="order">檢查順序：由上往下 ↓，用 ↑ ↓ 調整</p>
+      <p class="hint">由上往下，第一條成立的規則會執行；都不成立就做「其他情況」。</p>
+      <p class="order" id="order" hidden></p>
       <ol class="rules" id="rules"></ol>
       <button class="add" id="add">＋ 新增規則</button>
       <div class="els"><span>最後：其他情況</span><span>就</span><button class="actb" id="elsB" data-x="els"></button><select id="els" hidden aria-hidden="true"></select></div>
@@ -245,6 +246,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
     <div class="shHead"><h2 id="apTitle">選動作</h2><button class="ghost" id="apClose">取消</button></div>
     <div class="pktabs" id="apTabs"></div>
     <div class="agrid" id="apList"></div>
+    <button class="more" id="apDel" hidden>移除這一步</button>
   </div>
 </div>
 <div class="sheet" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pkTitle">
@@ -304,7 +306,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
   <details><summary>戰鬥紀錄</summary><div id="log" aria-live="off"></div></details>
 </section>
 
-<div class="foot"><span>一刀版：乾淨命中一刀拿下一回合。整場 20 秒，時間到算平手。比賽中換模式：任一方出手後，或距離上次換模式 10 秒後。</span><span class="row"><button class="ghost" id="sndBtn">音效：開</button> <button class="ghost" id="tutBtn">故事地圖</button></span></div>
+<div class="foot"><span>一刀版：乾淨命中一刀拿下一回合。每回合 20 秒，時間到這回合平手，回合之間互不影響。比賽中換模式：任一方出手後，或距離上次換模式 3 秒後。</span><span class="row"><button class="ghost" id="sndBtn">音效：開</button> <button class="ghost" id="tutBtn">故事地圖</button></span></div>
   </div>
 </div>
 
@@ -313,7 +315,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 {
 /*SIM-START*/
 /* one-hit version: a clean hit ends the round. Same sword and moves for both sides. */
-const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20;
+const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20,MOVE_T=.4;
 const ACT={
   idle:{n:'待機',d:'持劍站定'},
   fwd:{n:'前進',d:'走向對手，速度 110'},
@@ -378,7 +380,7 @@ function cond(r,f,o,F){
     case'opparry':return o.act==='parry';
     case'ophigh':return o.st==='high';case'opmid':return o.st==='mid';case'oplow':return o.st==='low';
     case'myparry':return f.cd.parry>0;
-    case'time':v=MATCH_T-((F?F.t0||0:0)+(F?F.t:0));break;
+    case'time':v=MATCH_T-(F?F.t:0);break; /* each round has its own clock */
     case'wall':return (f.dir>0?f.x-20:W-20-f.x)<45;
     default:return true;
   }
@@ -387,25 +389,28 @@ function cond(r,f,o,F){
 }
 const ruleOk=(r,f,o,F)=>r.cs?r.cs.every(c=>cond(c,f,o,F)):cond(r,f,o,F);
 function decide(f,o,rules,F){
-  for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i]}
+  for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i,r.then]}
   return['idle',-1];
 }
-function start(F,f,o,act,i,rng){
+/* a rule's action can be a chain (e.g. 半步退 → 刺擊): the rest waits in f.q and runs back to back; moves in a chain last MOVE_T */
+function start(F,f,o,act,i,rng,then,queued){
   const A=ACT[act],prev=f.act,prevRule=f.rule;
+  if(!queued)f.q=Array.isArray(then)?then.filter(a=>ACT[a]).slice(0,2):[];
+  const chain=queued||f.q.length>0;
   f.act=act;f.rule=i;f.el=0;
   f.phase=A.wind?'wind':null;
-  f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||0);
+  f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||(chain?MOVE_T:0));
   if(A.cd)f.cd[act]=A.cd;
   if(A.st){f.st=A.st}
   if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
 }
 /* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
 function strike(F,f,o,A){
-  if(o.act==='parry'){f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
+  if(o.act==='parry'){f.q=[];f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
   if(o.act==='guard'&&o.st===A.line){o.kbv=f.dir*90;F.stop=.07;F.fx.push({x:o.x,y:0,v:'擋',g:1,life:1});say(F,o.id,`架劍擋下${LINE[A.line]}`);return 'block'}
   if(NOCTL[o.act])return 'miss';
   /* the decision is made now, but the body reacts only when the blade visibly lands (CONTACT later) */
-  o.hp=0;o.dying=CONTACT;o.killer=f.dir;
+  o.hp=0;o.q=[];o.dying=CONTACT;o.killer=f.dir;
   if(!F.kill)F.kill={x:(f.x+o.x)/2,by:f.id,line:A.line,t:0,pend:1};f.zan=1;
   say(F,f.id,`${A.n}命中，一本！`);return 'hit';
 }
@@ -423,8 +428,10 @@ function step(F,rules,rng){
   F.t+=DT;
   const[a,b]=F.f;a.dir=b.x>a.x?1:-1;b.dir=-a.dir;
   for(const f of F.f){for(const k in f.cd)f.cd[k]-=DT}
-  const dec=F.f.map(f=>{const o=f===a?b:a;return f.stun<=0&&f.t<=0&&!NOCTL[f.act]?decide(f,o,rules[f.id],F):null});
-  F.f.forEach((f,k)=>{if(dec[k])start(F,f,k?a:b,dec[k][0],dec[k][1],rng)});
+  const dec=F.f.map(f=>{const o=f===a?b:a;if(!(f.stun<=0&&f.t<=0&&!NOCTL[f.act]))return null;
+    while(f.q&&f.q.length){const n=f.q.shift();if(!(f.cd[n]>0))return[n,f.rule,null,1]}
+    return decide(f,o,rules[f.id],F)});
+  F.f.forEach((f,k)=>{if(dec[k])start(F,f,k?a:b,dec[k][0],dec[k][1],rng,dec[k][2],dec[k][3])});
   const hits=[];
   for(const f of F.f){
     const o=f===a?b:a;
@@ -447,13 +454,13 @@ function step(F,rules,rng){
   for(const f of F.f){f.vel=f.vel*.7+((f.x-f.px)/DT)*.3;f.px=f.x}
   const ka=a.hp<=0,kb=b.hp<=0;
   if(ka||kb){F.over=ka&&kb?'D':ka?'B':'A';say(F,'sys',F.over==='D'?'相打ち（同時命中），這回合不算':`${{A:'赤',B:'蒼'}[F.over]} 拿下這回合`)}
-  else if((F.t0||0)+F.t>=MATCH_T){F.over='T';say(F,'sys','比賽時間到')}
+  else if(F.t>=MATCH_T){F.over='T';say(F,'sys','時間到，這回合平手')}
 }
 /* best of 5: first to 3 round wins; starting distance changes a little each round */
 const GAPS=[300,320,280,340,260,300,320,280,340];
-function playMatch(rA,blue,rng,maxRounds=15){
-  const sc={A:0,B:0};let rd=0,t0=0;
-  while(sc.A<3&&sc.B<3&&rd<maxRounds&&t0<MATCH_T){const F=newFight(true,GAPS[rd%GAPS.length],blue.st||'mid');F.t0=t0;while(!F.over)step(F,{A:rA,B:blue.r},rng);t0+=F.t;if(F.over==='A'||F.over==='B')sc[F.over]++;rd++}
+function playMatch(rA,blue,rng,maxRounds=9){
+  const sc={A:0,B:0};let rd=0;
+  while(sc.A<3&&sc.B<3&&rd<maxRounds){const F=newFight(true,GAPS[rd%GAPS.length],blue.st||'mid');while(!F.over)step(F,{A:rA,B:blue.r},rng);if(F.over==='A'||F.over==='B')sc[F.over]++;rd++}
   return sc.A>=3?'A':sc.B>=3?'B':'D';
 }
 /*SIM-END*/
@@ -633,7 +640,7 @@ const slotsOpen=()=>S.tut?(TUTS[S.tut].modes||[0]).length:3;
 const num=v=>Math.max(-999,Math.min(999,+v||0));
 function cleanMode(m){
   if(!m||typeof m!=='object'||!Array.isArray(m.r))return null;
-  const r=m.r.slice(0,12).filter(q=>q&&ACT[q.act]&&Array.isArray(q.cs)).map(q=>({act:q.act,cs:q.cs.slice(0,4).filter(c=>c&&CONDS[c.c]).map(c=>({c:c.c,op:OPS[c.op]?c.op:'le',a:num(c.a),b:num(c.b)}))}));
+  const r=m.r.slice(0,12).filter(q=>q&&ACT[q.act]&&Array.isArray(q.cs)).map(q=>({act:q.act,then:Array.isArray(q.then)?q.then.filter(a=>ACT[a]).slice(0,2):[],cs:q.cs.slice(0,4).filter(c=>c&&CONDS[c.c]).map(c=>({c:c.c,op:OPS[c.op]?c.op:'le',a:num(c.a),b:num(c.b)}))}));
   return{n:String(m.n||'模式').slice(0,6),d:'',r,els:ACT[m.els]?m.els:'idle'};
 }
 const cleanModes=a=>Array.from({length:6},(_,i)=>Array.isArray(a)?cleanMode(a[i]):null);for(const k in TUTS)TUTS[k].sel=0;
@@ -816,12 +823,14 @@ function draw(F,time){
 /* ---------- state ---------- */
 let M={sc:{A:0,B:0},rd:0,wait:0},F=newFight(),running=false,acc=0,last=performance.now(),logN=0,gkey='',paused=false;
 const locked=()=>S.play==='practice'&&!S.tut?false:(running||(F.t>0&&!F.over)||M.wait>0);
-const NEED=()=>S.tut?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
-function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');F.t0=M.tb;logN=0;logEl.textContent=''}
-const mt=()=>M.tb+F.t,atk=()=>M.ab+(F.atk||0);
+const NEED=()=>S.tut||S.play==='free'?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
+const SWCD=3; /* seconds between mode switches unless someone attacked */
+/* every round starts clean: positions, cooldowns, its own 20 s clock, and mode switching free at the start */
+function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');M.sw=-SWCD;M.aSw=M.ab;M.swB=-SWCD;M.aSwB=M.ab;logN=0;logEl.textContent=''}
+const mt=()=>F.t,atk=()=>M.ab+(F.atk||0);
 const inMatch=()=>!S.tut&&S.play!=='practice'&&(F.t>0||M.rd>0)&&!M.done;
 /* mode switching during a match: right after any attack, or 10 s after the last switch */
-const swLeft=()=>{if(!inMatch())return 0;if(atk()>M.aSw)return 0;return Math.max(0,10-(mt()-M.sw))};
+const swLeft=()=>{if(!inMatch())return 0;if(atk()>M.aSw)return 0;return Math.max(0,SWCD-(mt()-M.sw))};
 const rules=()=>({A:modeRules(),B:S.blue.r});
 const logEl=$('log');
 function msg(t,p,b,fn,b2,fn2){const m=$('msg');if(!t){m.hidden=true;return}m.hidden=false;$('msgT').textContent=t;$('msgP').textContent=p||'';$('msgB').textContent=b||'';$('msgB').hidden=!b;$('msgB').onclick=fn||null;$('msgB2').textContent=b2||'';$('msgB2').hidden=!b2;$('msgB2').onclick=fn2||null}
@@ -848,7 +857,7 @@ function idle(){
     if(LIVE.role==='host')msg('對手：'+LIVE.foe.name,`${fmt}・你是赤（左）・比賽中可以換模式`,'開始',liveStart,'出場模式',openLib);
     else msg('對手：'+LIVE.foe.name,`${fmt}・你是蒼（右）・等房主按開始`,'',null,'出場模式',openLib);tip('')}
   else if(S.play==='online'){msg('挑戰 '+S.blue.style,'他輸一回合就換下一個模式。先拿 3 本贏。','開始',go,'回列表',()=>showPage('onPg'));tip('')}
-  else{const g=S.gaunt;msg(`第 ${g.stage} 關`,`對手：${S.blue.style.replace(/^第 \d+ 關・/,'')}。還有 ${g.lives} 次機會。${g.best?`最佳：第 ${g.best} 關。`:''}`,'開始',go,'出場模式',openLib);tip('')}
+  else{const g=S.gaunt;msg(`第 ${g.stage} 關`,`對手：${S.blue.style.replace(/^第 \d+ 關・/,'')}。贏一回合過關，還有 ${g.lives} 次機會。出場：${S.load.filter(i=>i!=null&&S.modes[i]).map(i=>S.modes[i].n).join('、')}`,'開始',go,'換出場模式',openLib);tip('')}
 }
 const hasAttack=()=>S.load.some(i=>i!=null&&S.modes[i]&&(S.modes[i].r.some(r=>ATTACKS.includes(r.act))||ATTACKS.includes(S.modes[i].els)));
 const noAttackMsg=()=>msg('至少要有一個模式會攻擊','出場的模式裡，加一條會出手的規則（劈砍、刺擊、掃腿或弓步突刺）。','打開模式庫',openLib);
@@ -865,14 +874,14 @@ const lineOk=()=>S.modes[2].r.some(r=>r.act==='slash'||r.act==='sweep');
 /* a round ended: score it, then start the next round or end the match */
 function roundEnd(){
   const w=F.over;if(w==='A'||w==='B')M.sc[w]++;M.rd++;
-  const done=M.sc.A>=NEED()||M.sc.B>=NEED()||w==='T';
-  const t=w==='D'?'相打ち':w==='T'?'時間到':NAME[w]+' 拿下這回合';
+  const done=M.sc.A>=NEED()||M.sc.B>=NEED()||M.rd>=(S.tut?1:9);
+  const t=w==='D'?'相打ち':w==='T'?'時間到，這回合平手':NAME[w]+' 拿下這回合';
   if(S.play==='online'&&!S.tut&&w==='A'&&S.blue.modes){const ms=S.blue.modes;for(let k=1;k<=6;k++){const j=(S.blue.mi+k)%6;if(ms[j]){S.blue.mi=j;S.blue.r=compile(ms[j]);break}}renderFoe()}
   if(done){M.wait=F.kill?2.2:1.2;M.end=true}else{M.wait=F.kill?2.2:1.2;M.end=false;tip(`${t}（赤 ${M.sc.A} : ${M.sc.B} 蒼）`)}
 }
 function finish(){
   running=false;M.wait=0;M.done=true;$('play').textContent='開始';
-  const w=M.sc.A>=NEED()?'A':M.sc.B>=NEED()?'B':'D',t=w==='D'?`時間到，平手（${M.sc.A} : ${M.sc.B}）`:S.tut?(w==='A'?'赤 拿下一本':'蒼 拿下一本'):`${NAME[w]} 獲勝（${M.sc.A} : ${M.sc.B}）`;
+  const w=M.sc.A>=NEED()?'A':M.sc.B>=NEED()?'B':'D',t=w==='D'?`平手（${M.sc.A} : ${M.sc.B}）`:S.tut?(w==='A'?'赤 拿下一本':'蒼 拿下一本'):`${NAME[w]} 獲勝（${M.sc.A} : ${M.sc.B}）`;
   if(S.tut){
     const L=TUTS[S.tut],n=S.tut,next=()=>n<NT?lesson(n+1,0):null;
     if(w==='A'&&(n===1||L.ok(S.modes[0])))S.storyMax=Math.max(S.storyMax,n);
@@ -899,9 +908,9 @@ function finish(){
     msg(t,w==='A'?'贏了！':'換個模式，或按「編輯」改規則再試。','再挑戰',()=>{reset();go()},'回列表',()=>showPage('onPg'));
   }else{
     const g=S.gaunt;
-    if(w==='A'){g.best=Math.max(g.best,g.stage);g.stage++;g.lives=3;msg(`第 ${g.stage-1} 關過關！`,`（${M.sc.A} : ${M.sc.B}）`,'下一關',()=>{reset();go()},'回選單',()=>showPage('home'))}
+    if(w==='A'){g.best=Math.max(g.best,g.stage);g.stage++;g.lives=3;msg(`第 ${g.stage-1} 關過關！`,'','下一關',()=>reset(),'回選單',()=>showPage('home'))}
     else{g.lives--;
-      if(g.lives>0)msg(t,`還有 ${g.lives} 次機會。換個模式，或改規則再試。`,'再挑戰',()=>{reset();go()},'出場模式',openLib);
+      if(g.lives>0)msg(t,`還有 ${g.lives} 次機會。換出場模式，或改規則再試。`,'再挑戰',()=>{reset();go()},'換出場模式',openLib);
       else{const st=g.stage;g.stage=1;g.lives=3;msg(`止步第 ${st} 關`,`最佳：第 ${g.best} 關。`,'從第 1 關重來',()=>{reset();go()},'回選單',()=>showPage('home'))}}
   }
   save();renderAll();
@@ -956,7 +965,7 @@ function renderModes(){
     if(!m)return`<button class="mode empty" data-slot="${k}"${S.tut?' disabled':''}><span class="no">${lab}</span><span class="mn">＋</span><span class="md">待新增</span></button>`;
     if(left>0&&i!==S.sel)return`<button class="mode cool" data-m="${i}" aria-disabled="true"><span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${left} 秒後可換</span></button>`;
     const pulse=(charging()&&i===0)||(S.tut===7&&!running&&!F.t&&S.tried&&S.sel===0&&i===1);
-    return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span>${m.r.length||m.els!=='idle'?'':'<span class="md">空白</span>'}</button>`}).join('');
+    return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span>${m.r.length||m.els!=='idle'||m.d!=='自己設計'?'':'<span class="md">空白</span>'}</button>`}).join('');
 }
 function renderGuestModes(){const ms=myLoaded(),inM=F.t>0&&!F.over,left=inM?LIVE.bl:0;
   $('modes').innerHTML=[0,1,2].map(k=>{const m=ms[k],lab=`第 ${k+1} 格`;
@@ -998,7 +1007,8 @@ function ruleHTML(r,i){
   const cs=r.cs.length?r.cs.map((c,j)=>condHTML(c,j,canC)).join('<span class="and">且</span>'):'<span class="and">一律</span>';
   return `<li class="rule" data-i="${i}">
     <div class="ln c">${cs}${canC?'<button class="addc" data-x="addc">＋條件</button>':''}</div>
-    <div class="ln a"><button class="actb" data-x="act"${canA?'':' disabled'}>${esc(ACT[r.act]?.n||'')}　▾</button><select data-k="act" hidden aria-hidden="true">${list?actOpt(list,r.act):opt(ACT,r.act)}</select>${lk?'':'<button data-x="up" aria-label="上移">↑</button><button data-x="dn" aria-label="下移">↓</button>'}${!lk||mine?'<button data-x="del" aria-label="刪除規則">✕</button>':''}</div>
+    <div class="ln a">${[r.act,...(r.then||[])].map((a,s0)=>`${s0?'<span class="and">→</span>':''}<button class="actb" data-x="act" data-s="${s0}"${canA?'':' disabled'}>${esc(ACT[a]?.n||'')}　▾</button>`).join('')}${!lk&&(r.then||[]).length<2?'<button class="addc" data-x="addstep">＋接著</button>':''}<select data-k="act" hidden aria-hidden="true">${list?actOpt(list,r.act):opt(ACT,r.act)}</select>${lk?'':''}</div>
+    <div class="ln m">${lk?'':'<button data-x="up" aria-label="上移">↑</button><button data-x="dn" aria-label="下移">↓</button>'}${!lk||mine?'<button data-x="del" aria-label="刪除規則">✕ 刪除</button>':''}</div>
   </li>`;
 }
 function renderEditor(){
@@ -1009,7 +1019,7 @@ function renderEditor(){
   $('els').innerHTML=opt(ACT,S.modes[S.sel].els||'idle');$('elsB').textContent=(ACT[S.modes[S.sel].els||'idle']?.n||'')+'　▾';
   const lk=locked();$('ed').disabled=lk;$('lock').hidden=!lk;
   const tl=LK();$('tutLock').hidden=!tl;$('tutLock').textContent=tl&&!tl.cond0&&!tl.act0&&!tl.add?'這一課不用改規則，關掉回去比賽。':'教學中只開放這一課要改的地方。';
-  $('mname').disabled=!!tl;$('els').disabled=!!tl;$('elsB').disabled=!!tl||lk;$('presetRow').hidden=!!tl;$('add').hidden=!!tl&&!tl.add;$('order').hidden=!!tl;
+  $('mname').disabled=!!tl;$('els').disabled=!!tl;$('elsB').disabled=!!tl||lk;$('presetRow').hidden=true;$('add').hidden=!!tl&&!tl.add;$('order').hidden=true;
   $('fall').value=FALLS[S.fall]?S.fall:'stand';
 }
 function openEditor(){S.edit=true;save();renderEditor();tutTip()}
@@ -1043,7 +1053,8 @@ $('mname').addEventListener('input',e=>{if(locked())return;S.modes[S.sel].n=e.ta
 $('els').onchange=e=>{if(locked())return;S.modes[S.sel].els=e.target.value;save();tutTip()};
 $('elsB').onclick=()=>{if(locked()||LK())return;openAct('els',null)};
 let actFor=null,actList=null,actTab=0;
-function openAct(target,list){actFor=target;actList=list;const cur0=target==='els'?S.modes[S.sel].els:cur()[target].act;
+const actGet=t=>t==='els'?S.modes[S.sel].els:t.add?null:(t.s?cur()[t.i]?.then?.[t.s-1]:cur()[t.i]?.act);
+function openAct(target,list){actFor=target;actList=list;const cur0=actGet(target);$('apDel').hidden=!(target!=='els'&&target.s>0&&!target.add);$('apTitle').textContent=target!=='els'&&target.s>0?`接著做（第 ${target.s+1} 步）`:'選動作';
   const g=AGROUP.findIndex(([,ks])=>ks.includes(cur0));actTab=list?AGROUP.findIndex(([,ks])=>ks.some(k=>list.includes(k))):Math.max(0,g);renderAct(cur0);$('actPk').hidden=false}
 function renderAct(cur0){
   const groups=AGROUP.filter(([,ks])=>!actList||ks.some(k=>actList.includes(k)));
@@ -1055,9 +1066,10 @@ $('apClose').onclick=()=>{$('actPk').hidden=true};
 $('actPk').addEventListener('click',e=>{
   if(e.target.id==='actPk'){$('actPk').hidden=true;return}
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.at!=null){actTab=+t.dataset.at;renderAct(actFor==='els'?S.modes[S.sel].els:cur()[actFor]?.act);return}
+  if(t.id==='apDel'){const r=cur()[actFor.i];if(r&&r.then)r.then.splice(actFor.s-1,1);$('actPk').hidden=true;renderEditor();changed();return}
+  if(t.dataset.at!=null){actTab=+t.dataset.at;renderAct(actGet(actFor));return}
   const a=t.dataset.a;if(!a||!ACT[a]||locked())return;if(actList&&!actList.includes(a))return;
-  if(actFor==='els')S.modes[S.sel].els=a;else if(cur()[actFor])cur()[actFor].act=a;
+  if(actFor==='els')S.modes[S.sel].els=a;else{const r=cur()[actFor.i];if(r){if(actFor.s===0)r.act=a;else{r.then=r.then||[];if(actFor.add)r.then.push(a);else r.then[actFor.s-1]=a;r.then=r.then.slice(0,2)}}}
   $('actPk').hidden=true;renderEditor();changed()});
 const changed=()=>{save();tutTip();renderModes()};
 $('rules').addEventListener('change',e=>{
@@ -1072,7 +1084,8 @@ let pickFor=null,d0=null;
 $('rules').addEventListener('click',e=>{
   const m=e.target.dataset.x;if(!m||locked())return;const L=cur(),i=+e.target.closest('.rule').dataset.i;
   if(m==='addc'){pickFor=i;openPicker();return}
-  if(m==='act'){const tl=LK(),r=L[i],first=i===0&&!r.mine;openAct(i,!tl?null:r.mine?(tl.acts||[r.act]):first&&tl.act0?tl.act0:[r.act]);return}
+  if(m==='act'){const tl=LK(),r=L[i],first=i===0&&!r.mine;openAct({i,s:+e.target.dataset.s||0},!tl?null:r.mine?(tl.acts||[r.act]):first&&tl.act0?tl.act0:[r.act]);return}
+  if(m==='addstep'){openAct({i,s:(L[i].then||[]).length+1,add:1},null);return}
   if(m==='delc'){L[i].cs.splice(+e.target.closest('.cc').dataset.j,1)}
   else if(m==='del')L.splice(i,1);
   else{const j=m==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
@@ -1099,7 +1112,7 @@ $('picker').addEventListener('click',e=>{
 });
 /* ---------- foe ---------- */
 const condText=q=>{const c=CONDS[q.c]||CONDS.always;return c.num?`${c.n} ${q.op==='bt'?`介於 ${+q.a} 到 ${+q.b}`:`${OPS[q.op]} ${+q.a}`}`:c.n};
-const ruleText=r=>`如果 ${esc((r.cs?r.cs.map(condText).join(' 且 ')||'一律':condText(r)))}，就 <em>${esc(ACT[r.act]?.n||'')}</em>`;
+const ruleText=r=>`如果 ${esc((r.cs?r.cs.map(condText).join(' 且 ')||'一律':condText(r)))}，就 <em>${[r.act,...(r.then||[])].map(a=>esc(ACT[a]?.n||'')).join(' → ')}</em>`;
 function renderFoe(){
   $('hpA').querySelector('.nm').textContent=isGuest()?'赤・'+LIVE.foe.name:'赤';
   $('foeName').textContent='蒼・'+S.blue.style;$('foeDesc').textContent=S.blue.desc+` 架勢：${LINE[S.blue.st||'mid']}。`;$('foeTag').textContent=isGuest()?'蒼・你':'蒼・'+S.blue.style;
@@ -1164,9 +1177,9 @@ $('rrGo').onclick=()=>{if(!hasAttack()){onSt('出場的模式裡至少要有一�
 /* one simulated match between two builds: each side opens with its first mode and moves to its next mode after losing a round */
 function playBuild(ma,mb,rng){
   const pick=(ms,i)=>{for(let k=1;k<=ms.length;k++){const j=(i+k)%ms.length;if(ms[j])return j}return i};
-  let ia=pick(ma,-1),ib=pick(mb,-1),t0=0,rd=0;const sc={A:0,B:0};
-  while(sc.A<3&&sc.B<3&&t0<MATCH_T&&rd<15){const F=newFight(true,GAPS[rd%GAPS.length],'mid');F.t0=t0;const rr={A:compile(ma[ia]),B:compile(mb[ib])};
-    while(!F.over)step(F,rr,rng);t0+=F.t;rd++;if(F.over==='A'){sc.A++;ib=pick(mb,ib)}else if(F.over==='B'){sc.B++;ia=pick(ma,ia)}}
+  let ia=pick(ma,-1),ib=pick(mb,-1),rd=0;const sc={A:0,B:0};
+  while(sc.A<3&&sc.B<3&&rd<9){const F=newFight(true,GAPS[rd%GAPS.length],'mid');const rr={A:compile(ma[ia]),B:compile(mb[ib])};
+    while(!F.over)step(F,rr,rng);rd++;if(F.over==='A'){sc.A++;ib=pick(mb,ib)}else if(F.over==='B'){sc.B++;ia=pick(ma,ia)}}
   return sc.A>=3?'A':sc.B>=3?'B':'D';
 }
 const hashStr=t=>{let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
@@ -1256,7 +1269,7 @@ function enterLive(){
   else{S.blue={style:LIVE.foe.name,desc:'朋友（房主）',st:'mid',r:[]};F=newFight(true);M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};idle();renderAll()}
 }
 function liveStart(){if(!LIVE||LIVE.lost)return;setFoe();reset();send({t:'start'});go()}
-const swLeftB=()=>{if(!(F.t>0||M.rd>0)||M.done)return 0;if(atk()>(M.aSwB||0))return 0;return Math.max(0,10-(mt()-(M.swB||0)))};
+const swLeftB=()=>{if(!(F.t>0||M.rd>0)||M.done)return 0;if(atk()>(M.aSwB||0))return 0;return Math.max(0,SWCD-(mt()-(M.swB||0)))};
 function liveSnap(now){
   if(!LIVE||LIVE.role!=='host'||!LIVE.conn||now-LIVE.ls<(running?45:150))return;LIVE.ls=now;
   const fx=[];for(const x of F.fx)if(!x.sid){x.sid=++fxN;fx.push({x:n3(x.x),v:x.v,w:x.w?1:0,g:x.g?1:0,k:x.k?1:0,life:n3(x.life)})}

@@ -1,6 +1,6 @@
 /*SIM-START*/
 /* one-hit version: a clean hit ends the round. Same sword and moves for both sides. */
-const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20;
+const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20,MOVE_T=.4;
 const ACT={
   idle:{n:'待機',d:'持劍站定'},
   fwd:{n:'前進',d:'走向對手，速度 110'},
@@ -65,7 +65,7 @@ function cond(r,f,o,F){
     case'opparry':return o.act==='parry';
     case'ophigh':return o.st==='high';case'opmid':return o.st==='mid';case'oplow':return o.st==='low';
     case'myparry':return f.cd.parry>0;
-    case'time':v=MATCH_T-((F?F.t0||0:0)+(F?F.t:0));break;
+    case'time':v=MATCH_T-(F?F.t:0);break; /* each round has its own clock */
     case'wall':return (f.dir>0?f.x-20:W-20-f.x)<45;
     default:return true;
   }
@@ -74,25 +74,28 @@ function cond(r,f,o,F){
 }
 const ruleOk=(r,f,o,F)=>r.cs?r.cs.every(c=>cond(c,f,o,F)):cond(r,f,o,F);
 function decide(f,o,rules,F){
-  for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i]}
+  for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i,r.then]}
   return['idle',-1];
 }
-function start(F,f,o,act,i,rng){
+/* a rule's action can be a chain (e.g. 半步退 → 刺擊): the rest waits in f.q and runs back to back; moves in a chain last MOVE_T */
+function start(F,f,o,act,i,rng,then,queued){
   const A=ACT[act],prev=f.act,prevRule=f.rule;
+  if(!queued)f.q=Array.isArray(then)?then.filter(a=>ACT[a]).slice(0,2):[];
+  const chain=queued||f.q.length>0;
   f.act=act;f.rule=i;f.el=0;
   f.phase=A.wind?'wind':null;
-  f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||0);
+  f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||(chain?MOVE_T:0));
   if(A.cd)f.cd[act]=A.cd;
   if(A.st){f.st=A.st}
   if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
 }
 /* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
 function strike(F,f,o,A){
-  if(o.act==='parry'){f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
+  if(o.act==='parry'){f.q=[];f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
   if(o.act==='guard'&&o.st===A.line){o.kbv=f.dir*90;F.stop=.07;F.fx.push({x:o.x,y:0,v:'擋',g:1,life:1});say(F,o.id,`架劍擋下${LINE[A.line]}`);return 'block'}
   if(NOCTL[o.act])return 'miss';
   /* the decision is made now, but the body reacts only when the blade visibly lands (CONTACT later) */
-  o.hp=0;o.dying=CONTACT;o.killer=f.dir;
+  o.hp=0;o.q=[];o.dying=CONTACT;o.killer=f.dir;
   if(!F.kill)F.kill={x:(f.x+o.x)/2,by:f.id,line:A.line,t:0,pend:1};f.zan=1;
   say(F,f.id,`${A.n}命中，一本！`);return 'hit';
 }
@@ -110,8 +113,10 @@ function step(F,rules,rng){
   F.t+=DT;
   const[a,b]=F.f;a.dir=b.x>a.x?1:-1;b.dir=-a.dir;
   for(const f of F.f){for(const k in f.cd)f.cd[k]-=DT}
-  const dec=F.f.map(f=>{const o=f===a?b:a;return f.stun<=0&&f.t<=0&&!NOCTL[f.act]?decide(f,o,rules[f.id],F):null});
-  F.f.forEach((f,k)=>{if(dec[k])start(F,f,k?a:b,dec[k][0],dec[k][1],rng)});
+  const dec=F.f.map(f=>{const o=f===a?b:a;if(!(f.stun<=0&&f.t<=0&&!NOCTL[f.act]))return null;
+    while(f.q&&f.q.length){const n=f.q.shift();if(!(f.cd[n]>0))return[n,f.rule,null,1]}
+    return decide(f,o,rules[f.id],F)});
+  F.f.forEach((f,k)=>{if(dec[k])start(F,f,k?a:b,dec[k][0],dec[k][1],rng,dec[k][2],dec[k][3])});
   const hits=[];
   for(const f of F.f){
     const o=f===a?b:a;
@@ -134,13 +139,13 @@ function step(F,rules,rng){
   for(const f of F.f){f.vel=f.vel*.7+((f.x-f.px)/DT)*.3;f.px=f.x}
   const ka=a.hp<=0,kb=b.hp<=0;
   if(ka||kb){F.over=ka&&kb?'D':ka?'B':'A';say(F,'sys',F.over==='D'?'相打ち（同時命中），這回合不算':`${{A:'赤',B:'蒼'}[F.over]} 拿下這回合`)}
-  else if((F.t0||0)+F.t>=MATCH_T){F.over='T';say(F,'sys','比賽時間到')}
+  else if(F.t>=MATCH_T){F.over='T';say(F,'sys','時間到，這回合平手')}
 }
 /* best of 5: first to 3 round wins; starting distance changes a little each round */
 const GAPS=[300,320,280,340,260,300,320,280,340];
-function playMatch(rA,blue,rng,maxRounds=15){
-  const sc={A:0,B:0};let rd=0,t0=0;
-  while(sc.A<3&&sc.B<3&&rd<maxRounds&&t0<MATCH_T){const F=newFight(true,GAPS[rd%GAPS.length],blue.st||'mid');F.t0=t0;while(!F.over)step(F,{A:rA,B:blue.r},rng);t0+=F.t;if(F.over==='A'||F.over==='B')sc[F.over]++;rd++}
+function playMatch(rA,blue,rng,maxRounds=9){
+  const sc={A:0,B:0};let rd=0;
+  while(sc.A<3&&sc.B<3&&rd<maxRounds){const F=newFight(true,GAPS[rd%GAPS.length],blue.st||'mid');while(!F.over)step(F,{A:rA,B:blue.r},rng);if(F.over==='A'||F.over==='B')sc[F.over]++;rd++}
   return sc.A>=3?'A':sc.B>=3?'B':'D';
 }
 /*SIM-END*/
