@@ -91,6 +91,8 @@ function poseOf(f){
   }
   if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/A.wind*1.4));return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
   if(f.act==='halfin')return lerpPose(IDLE,POSE.dashf,.6);
+  if(f.act==='slidein'||f.act==='dash'||f.act==='stutter'){const m=A.mt||.2,k=f.act==='stutter'?Math.sin(Math.PI*Math.min(1,f.el/(m*2))):Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.12));return lerpPose(IDLE,POSE.dashf,(f.act==='dash'?1:.7)*k)}
+  if(f.act==='slideout')return lerpPose(IDLE,POSE.dashb,.7*Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.1)));
   if(f.act==='halfout')return lerpPose(IDLE,POSE.dashb,.6);
   /* guard and parry ease in and out, so the sword glides instead of snapping */
   if(f.act==='guard'){const G=f.st==='high'?POSE.guardHigh:f.st==='low'?POSE.guardLow:POSE.guard;return lerpPose(IDLE,G,Math.min(easeOut(f.el/.1),ease(f.t/.12)))}
@@ -102,6 +104,6 @@ function poseOf(f){
 /* walking: swing legs from the idle pose by movement speed */
 function walkPose(p,f,time){
   const sp=Math.abs(f.mv||0);if(sp<8)return p;
-  const ph=time*(4+sp/14),amp=Math.min(22,sp/5),s=Math.sin(ph);
+  const ph=time*(6+sp/9),amp=Math.min(24,sp/4.5),s=Math.sin(ph);
   return {...p,legF1:p.legF1+s*amp,legF2:p.legF2+Math.max(0,s)*amp*.8,legB1:p.legB1-s*amp,legB2:p.legB2+Math.max(0,-s)*amp*.8,hipY:(p.hipY||0)+Math.abs(Math.cos(ph))*1.5};
 }

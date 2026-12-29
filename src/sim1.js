@@ -4,11 +4,15 @@ const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=20,TMAX=20,MOVE_T=.4;
 const ACT={
   idle:{n:'待機',d:'持劍站定'},
   fwd:{n:'前進',d:'走向對手，速度 110'},
-  creep:{n:'小步逼近',d:'小心往前挪，速度 50'},
+  creep:{n:'碎步',d:'小碎步往前挪，速度 60'},
   back:{n:'後退',d:'往後退，速度 85'},
   halfin:{n:'半步進',d:'快速往前半步，約 30',lock:.18,sp:170},
   halfout:{n:'半步退',d:'快速往後半步，約 30',lock:.18,sp:-170},
   dashb:{n:'後跳',d:'瞬間往後跳約 100',cd:1.6,lock:.25,sp:-400},
+  slidein:{n:'滑步進',d:'貼地快速滑進約 60',lock:.24,sp:280,mt:.21},
+  slideout:{n:'滑步退',d:'貼地快速滑退約 60',lock:.24,sp:-280,mt:.21},
+  dash:{n:'衝刺',d:'猛衝約 140，衝完有空檔',cd:1.4,lock:.45,sp:470,mt:.3},
+  stutter:{n:'頓步',d:'往前一踏又收回，打亂節奏',lock:.3,sp:220,sp2:-220,mt:.1},
   thrust:{n:'刺擊（中段）',d:'快刺，前搖 0.15 秒，刺擊距離 105，打中段',cd:.6,wind:.15,rec:.3,reach:105,line:'mid',pose:'thrust'},
   slash:{n:'劈砍（上段）',d:'舉劍往頭劈下，前搖 0.32 秒，揮刀距離 90，打上段',cd:1,wind:.32,rec:.4,reach:95,line:'high',pose:'slash'},
   sweep:{n:'掃腿（下段）',d:'低砍腳，前搖 0.25 秒，劍長 85，打下段',cd:1,wind:.25,rec:.4,reach:85,line:'low',pose:'sweep'},
@@ -123,9 +127,9 @@ function step(F,rules,rng){
     f.x+=f.kbv*DT;f.kbv*=.75;if(Math.abs(f.kbv)<5)f.kbv=0;
     if(f.stun>0){f.mv=0;f.stun-=DT;if(f.stun<=0){f.act='idle';f.rule=-1}continue}
     const A=ACT[f.act];f.el+=DT;f.t-=DT;
-    const tgt=f.act==='fwd'?110:f.act==='creep'?50:f.act==='back'?-85:0;
-    f.mv+=(tgt-f.mv)*Math.min(1,DT*(tgt?6:10));f.x+=f.dir*f.mv*DT;
-    if(A.sp)f.x+=f.dir*A.sp*DT;
+    const tgt=f.act==='fwd'?110:f.act==='creep'?60:f.act==='back'?-85:0;
+    f.mv+=(tgt-f.mv)*Math.min(1,DT*(tgt?12:16)); /* snappier start and stop */f.x+=f.dir*f.mv*DT;
+    if(A.sp){const sp=!A.mt||f.el<=A.mt?A.sp:A.sp2&&f.el<=A.mt*2?A.sp2:0;f.x+=f.dir*sp*DT}
     if(A.lunge&&f.phase==='wind')f.x+=f.dir*A.lunge*DT;
     if(A.wind&&f.phase==='wind'&&f.el>=A.wind){f.phase='rec';if(A.fake){f.feintAt=F.t;say(F,f.id,'假動作！')}else hits.push([f,o,A])}
     if(f.t<=0&&f.phase)f.phase=null;

@@ -183,6 +183,10 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 .actb{flex:1 1 0;text-align:start;background:#0c1126;min-height:42px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .rule .ln.m{justify-content:flex-end;gap:6px}.rule .ln.m::before{content:none}.rule .ln.m button{min-height:36px;min-width:40px;background:transparent}.actb:disabled{opacity:.6}
 .agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.agrid button{min-height:52px;display:grid;align-content:center;line-height:1.2;text-align:center}.agrid button small{font-size:12px;color:var(--mute);font-weight:400}.agrid button[aria-pressed=true]{border-color:var(--gold)}
+.gcard{background:var(--panel2);border-radius:12px;padding:10px 12px;display:grid;gap:4px}.gcard b{font-size:16px}.gcard p{margin:0;font-size:14px;line-height:1.45}
+.gcard dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:4px 0 0;font-size:13px}.gcard dt{color:var(--mute)}.gcard dd{margin:0;font-variant-numeric:tabular-nums}
+#gList{display:grid;gap:8px}.gtop{display:flex;gap:8px;align-items:center;margin-bottom:10px}.gtop .pktabs{flex:1;margin:0}
+#gAdv[aria-pressed=true]{background:var(--gold);color:#1a1a1a;border-color:var(--gold)}
 .msg .b2{background:transparent;color:var(--mute);border-color:var(--line);min-width:0;font-size:14px;min-height:38px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -241,12 +245,20 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
     <ol id="libList"></ol>
   </div>
 </div>
+<div class="sheet" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="gTitle">招式解說</h2><button class="ghost" id="gClose">關閉</button></div>
+    <div class="gtop"><div class="pktabs" id="gTabs"></div><button id="gAdv" aria-pressed="false">進階數值</button></div>
+    <div id="gList"></div>
+  </div>
+</div>
 <div class="sheet" id="actPk" hidden role="dialog" aria-modal="true" aria-labelledby="apTitle">
   <div class="sheetIn">
     <div class="shHead"><h2 id="apTitle">選動作</h2><button class="ghost" id="apClose">取消</button></div>
     <div class="pktabs" id="apTabs"></div>
     <div class="agrid" id="apList"></div>
     <button class="more" id="apDel" hidden>移除這一步</button>
+    <button class="more" id="apGuide">看招式解說</button>
   </div>
 </div>
 <div class="sheet" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pkTitle">
@@ -296,7 +308,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 <div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mnTitle">
   <div class="sheetIn">
     <div class="shHead"><h2 id="mnTitle">更多</h2><button class="ghost" id="mnClose">關閉</button></div>
-    <div class="row"><button id="reset">重來這場</button><button id="sim">模擬 100 場</button><button id="newFoe" hidden>換對手</button></div>
+    <div class="row"><button id="guideBtn">招式解說</button><button id="reset">重來這場</button><button id="sim">模擬 100 場</button><button id="newFoe" hidden>換對手</button></div>
     <div id="stats"></div>
 <section class="card" id="foeCard">
   <h2>對手：<span id="foeName"></span></h2>
@@ -334,7 +346,7 @@ const MODES=[
 const DEF_MODES=[MODES[0],null,null,null,null,null]; /* only 模式一 starts filled; the rest are ＋ 待新增 */
 const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
 /* actions come in three groups, picked in two steps */
-const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
+const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','slidein','slideout','dash','stutter','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
 const ATTACKS=['slash','thrust','sweep','lunge'];
 const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
 const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手剛假動作',C('opfeint')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
@@ -613,6 +625,62 @@ function renderEditor(){
 function openEditor(){S.edit=true;save();renderEditor();tutTip()}
 function closeEditor(){S.edit=false;$('picker').hidden=true;if(!S.tut&&!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)??0;save();renderEditor();renderModes();tutTip();if(libBack){libBack=false;openLib()}}
 $('editBtn').onclick=()=>S.tut?openEditor():openLib();
+/* ---------- move guide: plain tips, plus real numbers read from the engine ---------- */
+const TIPS={
+  idle:'站著不動，等對手先動。搭配「對手出手前搖」之類的條件來反擊。',
+  fwd:'快速拉近距離。遠的時候用，靠近後要換成攻擊，不然會走進對手的刀。',
+  creep:'小碎步慢慢挪，距離最好控制，容易停在對手劍長外面，等他先出手。',
+  slidein:'貼地滑進一大步，比半步遠、比衝刺穩。從劍長外一下滑進攻擊距離。',
+  slideout:'貼地滑退一大步，比半步退更能躲開刺擊。',
+  dash:'一口氣衝很遠，搶先近身；衝完會停一下，被看穿就危險。',
+  stutter:'往前一踏又收回。對手以為你要進來，可能先出手揮空，你再反擊。',
+  back:'拉開距離。對手衝過來、或你想讓他揮空時用。',
+  halfin:'一下往前半步，突然進到你的攻擊距離，對手來不及反應。',
+  halfout:'一下往後半步。對手出手時用，讓他揮空，接著反擊他的收招。',
+  dashb:'一下跳開很遠，躲得掉弓步突刺；冷卻長，不能一直用。',
+  slash:'打上段，威力大但前搖最長，容易被先出手。對手衝過來時最好用；對手架上段會被擋。',
+  thrust:'出手最快、刺得最遠，最萬用的攻擊。對手架中段會被擋。',
+  sweep:'打下段，專打架上段或中段的對手。距離最短，要先靠近。',
+  lunge:'前搖時往前衝再刺，從很遠就打得到。收招最久，刺空很容易被反擊。',
+  feint:'假裝要刺，騙對手招架或架劍；他的招架一冷卻，就是你出手的時機。',
+  guard:'擋住和自己架勢同一段的攻擊。猜對段就安全，猜錯照樣被打。',
+  parry:'擋住任何一段，還讓對手僵住，換你出手。時機要準，揮早了就白費。',
+  sthigh:'架勢換上段：架劍時擋劈砍。',stmid:'架勢換中段：架劍時擋刺擊。',stlow:'架勢換下段：架劍時擋掃腿。'
+};
+const sec=v=>v==null?'—':Math.round(v*1000)+' 毫秒';
+function advRows(k){const A=ACT[k],rows=[];
+  if(A.wind!=null){rows.push(['前搖',sec(A.wind)+'（出手前的準備）']);if(!A.fake)rows.push(['收招',sec(A.rec)+'（打完的空檔）'])}
+  if(REACH[k]||A.reach)rows.push(['攻擊距離',Math.round(REACH[k]??A.reach)+'（雙方站位距離在這以內才打得到）']);
+  if(A.line)rows.push(['打哪一段',LINE[A.line]+`（對手架劍在${LINE[A.line]}會擋下）`]);
+  if(A.lunge)rows.push(['前衝',Math.round(A.lunge*A.wind)+'（前搖時往前衝的距離）']);
+  if(A.sp)rows.push(['移動',A.sp2?`往前 ${Math.round(A.sp*A.mt)} 再收回`:Math.round(Math.abs(A.sp)*(A.mt||A.lock))+(A.sp>0?' 往前':' 往後')]);
+  if(A.mt&&!A.sp2&&A.lock>A.mt+.05)rows.push(['移動後空檔',sec(A.lock-A.mt)]);
+  if(k==='fwd')rows.push(['速度','110 / 秒']);if(k==='creep')rows.push(['速度','60 / 秒']);if(k==='back')rows.push(['速度','85 / 秒']);
+  if(A.lock)rows.push(['動作時間',sec(A.lock)]);
+  if(k==='parry')rows.push(['招架成功','對手僵住 600 毫秒，被推開 30']);
+  if(k==='feint')rows.push(['空檔',sec(A.rec)+'（假動作後的空檔）']);
+  if(A.cd)rows.push(['冷卻',sec(A.cd)+'（同一招再用要等）']);
+  if(!A.lock&&!A.wind)rows.push(['連續動作時',sec(MOVE_T)+'（排在連續動作裡會走這麼久）']);
+  return rows}
+let gTab=0,gAdv=false;
+function renderGuide(){
+  $('gTabs').innerHTML=[...AGROUP.map(g=>g[0]),'規則'].map((t,j)=>`<button data-gt="${j}" aria-pressed="${j===gTab}">${t}</button>`).join('');$('gAdv').setAttribute('aria-pressed',gAdv);
+  if(gTab===AGROUP.length){$('gList').innerHTML=[
+    ['一刀定勝負','乾淨打中一刀就拿下這回合。雙方同一瞬間打中算相打ち，這回合不算。'],
+    ['規則怎麼跑','每個模式由上往下檢查，第一條條件全部成立、動作沒在冷卻的規則會執行；都不成立就做「其他情況」。'],
+    ['連續動作','一條規則可以排 3 個動作，會一個接一個做完才再看規則；被招架或打中就中斷。'],
+    ['換模式','比賽中可以換模式：任一方出手後，或距離上次換模式 3 秒後。每回合開始可以直接換。'],
+    ['時間',`每回合 ${MATCH_T} 秒，時間到這回合平手。回合之間互不影響。`],
+    ['防守','架劍只擋同一段；招架擋任何一段。上段：劈砍，中段：刺擊、弓步突刺，下段：掃腿。']
+  ].map(([t,d])=>`<div class="gcard"><b>${t}</b><p>${d}</p></div>`).join('');return}
+  $('gList').innerHTML=AGROUP[gTab][1].map(k=>`<div class="gcard" id="g-${k}"><b>${ACT[k].n}</b><p>${TIPS[k]||ACT[k].d}</p>${gAdv?`<dl>${advRows(k).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`:''}</div>`).join('');
+}
+function openGuide(act){if(act){const g=AGROUP.findIndex(([,ks])=>ks.includes(act));if(g>=0)gTab=g}renderGuide();$('guide').hidden=false;if(act)$('g-'+act)?.scrollIntoView?.({block:'nearest'})}
+$('gTabs').onclick=e=>{const j=e.target.dataset.gt;if(j!=null){gTab=+j;renderGuide()}};
+$('gAdv').onclick=()=>{gAdv=!gAdv;renderGuide()};
+$('gClose').onclick=()=>{$('guide').hidden=true};
+$('guide').addEventListener('click',e=>{if(e.target.id==='guide')$('guide').hidden=true});
+$('guideBtn').onclick=()=>{$('menu').hidden=true;openGuide()};
 /* ---------- mode library: up to 6 modes, 3 go into the battle slots ---------- */
 let libTarget=null,libBack=false;
 const libTip=t=>{$('libTip').textContent=t||'';$('libTip').hidden=!t};
@@ -654,6 +722,7 @@ $('apClose').onclick=()=>{$('actPk').hidden=true};
 $('actPk').addEventListener('click',e=>{
   if(e.target.id==='actPk'){$('actPk').hidden=true;return}
   const t=e.target.closest('button');if(!t)return;
+  if(t.id==='apGuide'){openGuide(actGet(actFor)||AGROUP[actTab][1][0]);return}
   if(t.id==='apDel'){const r=cur()[actFor.i];if(r&&r.then)r.then.splice(actFor.s-1,1);$('actPk').hidden=true;renderEditor();changed();return}
   if(t.dataset.at!=null){actTab=+t.dataset.at;renderAct(actGet(actFor));return}
   const a=t.dataset.a;if(!a||!ACT[a]||locked())return;if(actList&&!actList.includes(a))return;
