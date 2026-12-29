@@ -349,8 +349,8 @@ const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
 const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','slidein','slideout','dash','stutter','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
 const ATTACKS=['slash','thrust','sweep','lunge'];
 const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
-const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手剛假動作',C('opfeint')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
-const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
+const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
+const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
 /* tutorial: every lesson edits 模式一 (starts as 對手進入揮刀距離 → 劈砍, else 前進); default loses, one change wins */
 const has=(m,c,acts)=>m.r.some(r=>(!c||r.cs.some(q=>q.c===c))&&acts.includes(r.act));
 const TUTS={
@@ -751,7 +751,7 @@ $('rules').addEventListener('click',e=>{
 $('add').onclick=()=>{if(locked())return;pickFor='new';openPicker()};
 /* condition picker: common chips, then a categorized menu */
 $('quick').innerHTML=QUICK.map(([l],i)=>`<button data-q="${i}">${l}</button>`).join('');
-const CTABS=[['常用',null],['距離',['inslash','inthrust','dist']],['對手',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['其他',['myparry','wall','time']]];
+const CTABS=[['常用',null],['距離',['inslash','inthrust','dist']],['對手',['opatk','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['其他',['myparry','wall','time']]];
 $('cats').innerHTML=CTABS.slice(1).map(([t,ks],j)=>`<div class="chips" data-ct="${j+1}" hidden>${ks.map(k=>`<button data-c="${k}">${CONDS[k].n}</button>`).join('')}</div>`).join('');
 function pickTab(j){$('pkTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pt===j));$('quick').hidden=j!==0;$('cats').querySelectorAll('[data-ct]').forEach(d=>d.hidden=+d.dataset.ct!==j)}
 function openPicker(){const tl=LK();d0=tl&&tl.chips;$('quick').querySelectorAll('button').forEach(b=>b.hidden=!!d0&&!d0.includes(QUICK[+b.dataset.q][0]));

@@ -82,7 +82,7 @@ function drawF(f,time,F){
   const col=COL[f.id],dark=f.id==='A'?'#8e2a22':'#1d5c8f',A=ACT[f.act]||{},dead=F.over&&f.hp<=0&&!(f.dying>0),px=f.x+20;
   const fl=FALLS[f.fall]||FALLS.stand,lying=f.act==='down'||(dead&&f.act!=='air');
   ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(px,GY+3,lying?30:18*Math.max(.5,1+f.y/200),5,0,0,7);ctx.fill();
-  const rc=REACH[f.act]??A.reach;
+  const rc=REACH[f.act]??A.reach??(A.fake?REACH.thrust:0); /* a feint shows the same reach bar as a thrust */
   if(f.phase==='wind'&&rc){ctx.fillStyle=col;ctx.globalAlpha=.25+.15*Math.sin(time*30);ctx.fillRect(f.dir>0?px:px-rc,GY+6,rc,4);ctx.globalAlpha=1}
   if(f.flash>0){ctx.globalAlpha=f.flash*.7;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(px,GY-50+f.y,30+20*(1-f.flash),56,0,0,7);ctx.fill();ctx.globalAlpha=1}
   if(!lying&&!F.kill&&f.act!=='getup'&&f.act!=='air'){ctx.fillStyle=col;ctx.font='900 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillText(NAME[f.id]+'・'+({high:'上',mid:'中',low:'下'}[f.st]||''),px,GY-116+f.y)}

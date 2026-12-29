@@ -60,7 +60,7 @@ function cond(r,f,o,F){
     case'inslash':return Math.abs(f.x-o.x)<=REACH.slash;
     case'inthrust':return Math.abs(f.x-o.x)<=REACH.thrust;
     case'opatk':return o.phase==='wind';
-    case'opfeint':return F.t-o.feintAt<.45;
+    case'opfeint':return false; /* removed: nobody can tell a feint from a real attack */
     case'oprec':return o.phase==='rec';
     case'opstun':return o.act==='stun';
     case'opapp':return (f.x>o.x?o.vel:-o.vel)>25;
@@ -91,7 +91,7 @@ function start(F,f,o,act,i,rng,then,queued){
   f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||(chain?MOVE_T:0));
   if(A.cd)f.cd[act]=A.cd;
   if(A.st){f.st=A.st}
-  if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
+  if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.fake?ACT.thrust.n:A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
 }
 /* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
 function strike(F,f,o,A){

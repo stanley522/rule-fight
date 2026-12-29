@@ -89,7 +89,7 @@ function poseOf(f){
     if(r<.16)return H;
     return lerpPose(H,IDLE,ease((r-.16)/Math.max(.1,A.rec)));
   }
-  if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/A.wind*1.4));return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
+  if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/ACT.thrust.wind)); /* same windup as a real thrust */return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
   if(f.act==='halfin')return lerpPose(IDLE,POSE.dashf,.6);
   if(f.act==='slidein'||f.act==='dash'||f.act==='stutter'){const m=A.mt||.2,k=f.act==='stutter'?Math.sin(Math.PI*Math.min(1,f.el/(m*2))):Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.12));return lerpPose(IDLE,POSE.dashf,(f.act==='dash'?1:.7)*k)}
   if(f.act==='slideout')return lerpPose(IDLE,POSE.dashb,.7*Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.1)));

@@ -387,7 +387,7 @@ function cond(r,f,o,F){
     case'inslash':return Math.abs(f.x-o.x)<=REACH.slash;
     case'inthrust':return Math.abs(f.x-o.x)<=REACH.thrust;
     case'opatk':return o.phase==='wind';
-    case'opfeint':return F.t-o.feintAt<.45;
+    case'opfeint':return false; /* removed: nobody can tell a feint from a real attack */
     case'oprec':return o.phase==='rec';
     case'opstun':return o.act==='stun';
     case'opapp':return (f.x>o.x?o.vel:-o.vel)>25;
@@ -418,7 +418,7 @@ function start(F,f,o,act,i,rng,then,queued){
   f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||(chain?MOVE_T:0));
   if(A.cd)f.cd[act]=A.cd;
   if(A.st){f.st=A.st}
-  if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
+  if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.fake?ACT.thrust.n:A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
 }
 /* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
 function strike(F,f,o,A){
@@ -572,7 +572,7 @@ function poseOf(f){
     if(r<.16)return H;
     return lerpPose(H,IDLE,ease((r-.16)/Math.max(.1,A.rec)));
   }
-  if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/A.wind*1.4));return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
+  if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/ACT.thrust.wind)); /* same windup as a real thrust */return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
   if(f.act==='halfin')return lerpPose(IDLE,POSE.dashf,.6);
   if(f.act==='slidein'||f.act==='dash'||f.act==='stutter'){const m=A.mt||.2,k=f.act==='stutter'?Math.sin(Math.PI*Math.min(1,f.el/(m*2))):Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.12));return lerpPose(IDLE,POSE.dashf,(f.act==='dash'?1:.7)*k)}
   if(f.act==='slideout')return lerpPose(IDLE,POSE.dashb,.7*Math.min(easeOut(f.el/.06),ease((A.lock-f.el)/.1)));
@@ -614,8 +614,8 @@ const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
 const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','slidein','slideout','dash','stutter','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
 const ATTACKS=['slash','thrust','sweep','lunge'];
 const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
-const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手剛假動作',C('opfeint')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
-const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
+const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
+const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
 /* tutorial: every lesson edits 模式一 (starts as 對手進入揮刀距離 → 劈砍, else 前進); default loses, one change wins */
 const has=(m,c,acts)=>m.r.some(r=>(!c||r.cs.some(q=>q.c===c))&&acts.includes(r.act));
 const TUTS={
@@ -767,7 +767,7 @@ function drawF(f,time,F){
   const col=COL[f.id],dark=f.id==='A'?'#8e2a22':'#1d5c8f',A=ACT[f.act]||{},dead=F.over&&f.hp<=0&&!(f.dying>0),px=f.x+20;
   const fl=FALLS[f.fall]||FALLS.stand,lying=f.act==='down'||(dead&&f.act!=='air');
   ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(px,GY+3,lying?30:18*Math.max(.5,1+f.y/200),5,0,0,7);ctx.fill();
-  const rc=REACH[f.act]??A.reach;
+  const rc=REACH[f.act]??A.reach??(A.fake?REACH.thrust:0); /* a feint shows the same reach bar as a thrust */
   if(f.phase==='wind'&&rc){ctx.fillStyle=col;ctx.globalAlpha=.25+.15*Math.sin(time*30);ctx.fillRect(f.dir>0?px:px-rc,GY+6,rc,4);ctx.globalAlpha=1}
   if(f.flash>0){ctx.globalAlpha=f.flash*.7;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(px,GY-50+f.y,30+20*(1-f.flash),56,0,0,7);ctx.fill();ctx.globalAlpha=1}
   if(!lying&&!F.kill&&f.act!=='getup'&&f.act!=='air'){ctx.fillStyle=col;ctx.font='900 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillText(NAME[f.id]+'・'+({high:'上',mid:'中',low:'下'}[f.st]||''),px,GY-116+f.y)}
@@ -1169,7 +1169,7 @@ $('rules').addEventListener('click',e=>{
 $('add').onclick=()=>{if(locked())return;pickFor='new';openPicker()};
 /* condition picker: common chips, then a categorized menu */
 $('quick').innerHTML=QUICK.map(([l],i)=>`<button data-q="${i}">${l}</button>`).join('');
-const CTABS=[['常用',null],['距離',['inslash','inthrust','dist']],['對手',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['其他',['myparry','wall','time']]];
+const CTABS=[['常用',null],['距離',['inslash','inthrust','dist']],['對手',['opatk','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['其他',['myparry','wall','time']]];
 $('cats').innerHTML=CTABS.slice(1).map(([t,ks],j)=>`<div class="chips" data-ct="${j+1}" hidden>${ks.map(k=>`<button data-c="${k}">${CONDS[k].n}</button>`).join('')}</div>`).join('');
 function pickTab(j){$('pkTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pt===j));$('quick').hidden=j!==0;$('cats').querySelectorAll('[data-ct]').forEach(d=>d.hidden=+d.dataset.ct!==j)}
 function openPicker(){const tl=LK();d0=tl&&tl.chips;$('quick').querySelectorAll('button').forEach(b=>b.hidden=!!d0&&!d0.includes(QUICK[+b.dataset.q][0]));
