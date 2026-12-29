@@ -80,7 +80,7 @@ function poseOf(f){
   if(f.act==='down')return POSE.down;
   if(f.act==='air')return POSE.air;
   if(f.act==='getup')return lerpPose(POSE.idle,POSE.down,ease(f.ft/((FALLS[f.fall]||FALLS.stand).getup||.4)));
-  if(f.act==='stun')return POSE.stun;
+  if(f.act==='stun')return lerpPose(IDLE,POSE.stun,Math.min(ease((.6-f.stun)/.12),ease(f.stun/.15)));
   if(STRIKE[f.act]){
     const W=POSE[WIND[f.act]],H=POSE[STRIKE[f.act]];
     if(f.phase==='wind')return lerpPose(IDLE,W,easeOut(f.el/A.wind));
@@ -92,8 +92,9 @@ function poseOf(f){
   if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/A.wind*1.4));return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
   if(f.act==='halfin')return lerpPose(IDLE,POSE.dashf,.6);
   if(f.act==='halfout')return lerpPose(IDLE,POSE.dashb,.6);
-  if(f.act==='guard')return f.st==='high'?POSE.guardHigh:f.st==='low'?POSE.guardLow:POSE.guard;
-  if(f.act==='parry')return lerpPose(POSE.idle,POSE.parry,easeOut(f.el/.08));
+  /* guard and parry ease in and out, so the sword glides instead of snapping */
+  if(f.act==='guard'){const G=f.st==='high'?POSE.guardHigh:f.st==='low'?POSE.guardLow:POSE.guard;return lerpPose(IDLE,G,Math.min(easeOut(f.el/.1),ease(f.t/.12)))}
+  if(f.act==='parry'){const p=lerpPose(IDLE,POSE.parry,Math.min(easeOut(f.el/.08),ease(f.t/.12)));p.sword-=26*Math.sin(Math.PI*Math.min(1,f.el/.35));return p}
   if(f.act==='dashf')return POSE.dashf;
   if(f.act==='dashb')return POSE.dashb;
   return IDLE;

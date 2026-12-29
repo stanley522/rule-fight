@@ -93,7 +93,6 @@ function drawF(f,time,F){
   else if(f.act==='getup')ctx.rotate(1.4*sg*Math.max(0,f.ft/fl.getup));
   let pose=poseOf(lying&&dead?{...f,act:'down'}:f);
   if(!F.over||!lying)pose=walkPose(pose,f,time);
-  if(f.act==='parry')pose={...pose,sword:pose.sword+Math.sin(f.el*25)*14};
   if(pose===POSE.idle)pose={...pose,hipY:Math.sin(time*3+(f.id==='A'?0:1))*.8};
   const B=fk(pose),k={col,dark,time,wind:f.phase==='wind'};
   /* sword arc: sampled along the swing from windup to strike pose, so the cut reads as a curve */

@@ -51,7 +51,7 @@ canvas{display:block;width:100%;height:100%;position:absolute;inset:0;box-shadow
 .msg b{font-size:20px;font-weight:900;line-height:1.2}
 .msg p{margin:0;font-size:14px;line-height:1.4;color:var(--ink)}
 .msg button{background:var(--gold);color:#1a1a1a;border-color:var(--gold);min-width:120px;font-size:17px}
-.ctrl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;flex:none}
+.ctrl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:6px;flex:none}
 .ctrl .go{background:var(--gold);color:#1a1a1a;border-color:var(--gold);font-size:17px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-width:38px;background:var(--panel2);padding:0 6px}
@@ -179,6 +179,9 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 #libList li button{min-height:40px;padding:0 10px}#libList li .ld[aria-pressed=true]{background:var(--red);border-color:#ffb3aa}
 #libList li.empty{padding:0;background:transparent}#libList li.empty button{flex:1;border-style:dashed;background:transparent;color:var(--mute)}
 .skip{background:transparent;border-style:dashed;color:var(--mute);font-size:14px;min-height:40px;flex:none}
+.pktabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}.pktabs button{flex:none;min-height:38px;border-radius:999px;font-size:15px}.pktabs button[aria-pressed=true]{background:var(--gold);color:#1a1a1a;border-color:var(--gold)}
+.actb{flex:1;text-align:start;background:#0c1126;min-height:42px}.actb:disabled{opacity:.6}
+.agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.agrid button{min-height:52px;display:grid;align-content:center;line-height:1.2;text-align:center}.agrid button small{font-size:12px;color:var(--mute);font-weight:400}.agrid button[aria-pressed=true]{border-color:var(--gold)}
 .msg .b2{background:transparent;color:var(--mute);border-color:var(--line);min-width:0;font-size:14px;min-height:38px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -202,7 +205,6 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 
 <div class="ctrl">
   <button class="go" id="play">開始</button>
-  <button id="reset">重來</button>
   <button id="editBtn">編輯</button>
   <span class="seg" id="speed"><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span>
 </div>
@@ -224,7 +226,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
       <p class="order" id="order">檢查順序：由上往下 ↓，用 ↑ ↓ 調整</p>
       <ol class="rules" id="rules"></ol>
       <button class="add" id="add">＋ 新增規則</button>
-      <div class="els"><span>最後：其他情況</span><span>就</span><select id="els" aria-label="其他情況的動作"></select></div>
+      <div class="els"><span>最後：其他情況</span><span>就</span><button class="actb" id="elsB" data-x="els"></button><select id="els" hidden aria-hidden="true"></select></div>
       <select id="fall" hidden aria-hidden="true"></select>
     </fieldset>
     <details><summary>動作說明</summary><table id="acts"><thead><tr><th>動作</th><th>效果</th><th>冷卻</th></tr></thead><tbody></tbody></table></details>
@@ -238,13 +240,20 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
     <ol id="libList"></ol>
   </div>
 </div>
+<div class="sheet" id="actPk" hidden role="dialog" aria-modal="true" aria-labelledby="apTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="apTitle">選動作</h2><button class="ghost" id="apClose">取消</button></div>
+    <div class="pktabs" id="apTabs"></div>
+    <div class="agrid" id="apList"></div>
+  </div>
+</div>
 <div class="sheet" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pkTitle">
   <div class="sheetIn">
     <div class="shHead"><h2 id="pkTitle">選一個條件</h2><button class="ghost" id="pkClose">取消</button></div>
-    <p class="hint">常用</p>
+    <div class="pktabs" id="pkTabs"></div>
     <div class="chips" id="quick"></div>
-    <button class="more" id="moreBtn">更多條件…</button>
-    <div id="cats" hidden></div>
+    <div id="cats"></div>
+    <button id="moreBtn" hidden></button>
   </div>
 </div>
 
@@ -255,7 +264,8 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
   <div class="big">
     <button data-go="story" id="goStory">故事模式<small id="storySub">跟師父學招，一路打上本堂</small></button>
     <button data-go="free" id="goFree">自由戰鬥<small id="freeSub">一關一個新對手，每關 3 次機會</small></button>
-    <button data-go="online">連線模式<small>循環賽・即時對戰</small></button>
+    <button data-go="prac">練習模式<small>規則隨時可以改</small></button>
+    <button data-go="online">連線模式<small>即時對戰・循環賽</small></button>
   </div>
 </div></div>
 <div class="page" id="storyPg" hidden><div class="pin">
@@ -284,7 +294,7 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
 <div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mnTitle">
   <div class="sheetIn">
     <div class="shHead"><h2 id="mnTitle">更多</h2><button class="ghost" id="mnClose">關閉</button></div>
-    <div class="row"><button id="newFoe">換對手</button><button id="sim">模擬 100 場</button></div>
+    <div class="row"><button id="reset">重來這場</button><button id="sim">模擬 100 場</button><button id="newFoe" hidden>換對手</button></div>
     <div id="stats"></div>
 <section class="card" id="foeCard">
   <h2>對手：<span id="foeName"></span></h2>
@@ -321,6 +331,9 @@ const MODES=[
 ];
 const DEF_MODES=[MODES[0],null,null,null,null,null]; /* only 模式一 starts filled; the rest are ＋ 待新增 */
 const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
+/* actions come in three groups, picked in two steps */
+const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
+const ATTACKS=['slash','thrust','sweep','lunge'];
 const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
 const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手剛假動作',C('opfeint')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
 const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
@@ -354,7 +367,9 @@ const STORY=[
    r:[R('oprec','ge',0,0,'thrust'),R('opstun','ge',0,0,'thrust'),R('opatk','ge',0,0,'parry'),R('dist','bt',140,185,'lunge'),R('dist','le',104,0,'thrust'),R('always','ge',0,0,'creep')]}
 ];
 const storyBlue=i=>{const c=STORY[i];return{style:c.foe,desc:c.line,st:c.st,r:clone(c.r)}};
-const FIRST_FIGHT=7; /* story index of the first non-lesson chapter */
+const FIRST_FIGHT=7;
+/* practice: any opponent, rules editable at any time */
+const PRAC=()=>[...[1,2,3,4,5,6,7].map(n=>({style:TUTS[n].blue.style,desc:TUTS[n].blue.desc,st:TUTS[n].blue.st,r:TUTS[n].blue.r})),storyBlue(7),storyBlue(8),...STYLES.map((y,k)=>({style:y.n,desc:y.desc,st:'mid',r:y.make(seeded(k+11))}))]; /* story index of the first non-lesson chapter */
 /* free battle: a fixed ladder of computer opponents (same for everyone), 3 tries per stage */
 function seeded(n){let a=(n*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 const gauntBlue=n=>{const b=designBlue(seeded(n));b.style=`第 ${n} 關・${b.style}`;return b};
@@ -393,11 +408,11 @@ $('sndBtn').onclick=()=>{S.snd=!S.snd;$('sndBtn').textContent='音效：'+(S.snd
 
 /* ---------- state ---------- */
 let M={sc:{A:0,B:0},rd:0,wait:0},F=newFight(),running=false,acc=0,last=performance.now(),logN=0,gkey='',paused=false;
-const locked=()=>running||(F.t>0&&!F.over)||M.wait>0;
+const locked=()=>S.play==='practice'&&!S.tut?false:(running||(F.t>0&&!F.over)||M.wait>0);
 const NEED=()=>S.tut?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
 function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');F.t0=M.tb;logN=0;logEl.textContent=''}
 const mt=()=>M.tb+F.t,atk=()=>M.ab+(F.atk||0);
-const inMatch=()=>!S.tut&&(F.t>0||M.rd>0)&&!M.done;
+const inMatch=()=>!S.tut&&S.play!=='practice'&&(F.t>0||M.rd>0)&&!M.done;
 /* mode switching during a match: right after any attack, or 10 s after the last switch */
 const swLeft=()=>{if(!inMatch())return 0;if(atk()>M.aSw)return 0;return Math.max(0,10-(mt()-M.sw))};
 const rules=()=>({A:modeRules(),B:S.blue.r});
@@ -412,6 +427,7 @@ function reset(){M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};
   else{if(!S.load.some(x=>x!=null&&S.modes[x]))S.load=[S.modes.findIndex(m=>m),null,null];S.load=S.load.map(x=>x!=null&&S.modes[x]?x:null);if(!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)}
   if(S.tut);else if(S.play==='story')S.blue=storyBlue(S.storyCur);
   else if(S.play==='free')S.blue=gauntBlue(S.gaunt.stage);
+  else if(S.play==='practice'){const L=PRAC();S.prac=(S.prac||0)%L.length;S.blue=clone(L[S.prac])}
   else if(S.play==='online'&&S.blue.modes){S.blue.mi=S.blue.modes.findIndex(m=>m);S.blue.r=compile(S.blue.modes[S.blue.mi])}
   else if(S.play==='live'&&LIVE&&LIVE.foe)setFoe();
   newRound(true);running=false;paused=false;acc=0;logN=0;logEl.textContent='';$('play').textContent='開始';$('stats').textContent='';
@@ -420,16 +436,19 @@ function reset(){M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};
 function idle(){
   if(S.tut){const T=TUTS[S.tut];msg(T.title,S.tried?'':(T.learn?T.learn+' ':'')+T.intro,'開始',go,S.tried?'':'跳過教學',skipTut);tutTip()}
   else if(S.play==='story'){const c=STORY[S.storyCur];msg(`第 ${S.storyCur+1} 關・${c.n}`,c.line,'開始',go,'出場模式',openLib);tip('')}
+  else if(S.play==='practice'){msg('練習模式',`對手：${S.blue.style}。規則隨時可以改，改了馬上生效。`,'開始',go,'換對手',pracNext);tip('')}
   else if(S.play==='live'){if(!LIVE)return;const fmt=LIVE.best===3?'五戰三勝':'三戰兩勝';
     if(LIVE.role==='host')msg('對手：'+LIVE.foe.name,`${fmt}・你是赤（左）・比賽中可以換模式`,'開始',liveStart,'出場模式',openLib);
     else msg('對手：'+LIVE.foe.name,`${fmt}・你是蒼（右）・等房主按開始`,'',null,'出場模式',openLib);tip('')}
   else if(S.play==='online'){msg('挑戰 '+S.blue.style,'他輸一回合就換下一個模式。先拿 3 本贏。','開始',go,'回列表',()=>showPage('onPg'));tip('')}
   else{const g=S.gaunt;msg(`第 ${g.stage} 關`,`對手：${S.blue.style.replace(/^第 \d+ 關・/,'')}。還有 ${g.lives} 次機會。${g.best?`最佳：第 ${g.best} 關。`:''}`,'開始',go,'出場模式',openLib);tip('')}
 }
-function go(){audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
+const hasAttack=()=>S.load.some(i=>i!=null&&S.modes[i]&&(S.modes[i].r.some(r=>ATTACKS.includes(r.act))||ATTACKS.includes(S.modes[i].els)));
+const noAttackMsg=()=>msg('至少要有一個模式會攻擊','出場的模式裡，加一條會出手的規則（劈砍、刺擊、掃腿或弓步突刺）。','打開模式庫',openLib);
+function go(){if(!S.tut&&!isGuest()&&!(F.t>0)&&!hasAttack()){noAttackMsg();return}audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
 function pause(){running=false;$('play').textContent='繼續';renderAll()}
 $('play').onclick=()=>{if(isGuest()){tip('房主控制開始。');return}if(S.play==='live'&&!running&&!(F.t>0&&!F.over)){liveStart();return}if(running)pause();else go()};
-$('reset').onclick=()=>{if(S.play==='live'){tip('連線對戰中不能重來。');return}reset()};
+$('reset').onclick=()=>{$('menu').hidden=true;if(S.play==='live'){tip('連線對戰中不能重來。');return}reset()};
 $('newFoe').onclick=()=>{if(S.tut)return;S.blue=designBlue(Math.random);save();reset()};
 
 function lvUp(){return ''}
@@ -464,6 +483,8 @@ function finish(){
       if(i<STORY.length-1)msg(`過關！（${M.sc.A} : ${M.sc.B}）`,c.win,'下一關',()=>storyGo(i+1),'回地圖',()=>showPage('storyPg'));
       else msg('通關！',c.win,'回選單',()=>showPage('home'))}
     else msg(t,(c.tip?c.tip+' ':'')+'換個模式，或按「編輯」改規則。','再挑戰',()=>{reset();go()},'回地圖',()=>showPage('storyPg'));
+  }else if(S.play==='practice'){
+    msg(t,'','再來一次',()=>{reset();go()},'換對手',pracNext);
   }else if(S.play==='live'){
     const sc=`（${M.sc.A} : ${M.sc.B}）`;msg(w==='A'?'你贏了！'+sc:w==='B'?'你輸了'+sc:t,'','再來一場',liveStart,'出場模式',openLib);send({t:'msg',title:w==='A'?'你輸了'+sc:w==='B'?'你贏了！'+sc:t,p:'等房主開下一場。'});
   }else if(S.play==='online'){
@@ -528,7 +549,7 @@ function renderModes(){
     if(!m)return`<button class="mode empty" data-slot="${k}"${S.tut?' disabled':''}><span class="no">${lab}</span><span class="mn">＋</span><span class="md">待新增</span></button>`;
     if(left>0&&i!==S.sel)return`<button class="mode cool" data-m="${i}" aria-disabled="true"><span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${left} 秒後可換</span></button>`;
     const pulse=(charging()&&i===0)||(S.tut===7&&!running&&!F.t&&S.tried&&S.sel===0&&i===1);
-    return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${m.r.length||m.d!=='自己設計'?esc(m.d):'空白'}</span></button>`}).join('');
+    return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span>${m.r.length||m.els!=='idle'?'':'<span class="md">空白</span>'}</button>`}).join('');
 }
 function renderGuestModes(){const ms=myLoaded(),inM=F.t>0&&!F.over,left=inM?LIVE.bl:0;
   $('modes').innerHTML=[0,1,2].map(k=>{const m=ms[k],lab=`第 ${k+1} 格`;
@@ -570,7 +591,7 @@ function ruleHTML(r,i){
   const cs=r.cs.length?r.cs.map((c,j)=>condHTML(c,j,canC)).join('<span class="and">且</span>'):'<span class="and">一律</span>';
   return `<li class="rule" data-i="${i}">
     <div class="ln c">${cs}${canC?'<button class="addc" data-x="addc">＋條件</button>':''}</div>
-    <div class="ln a"><select data-k="act" aria-label="動作"${D(canA)}>${list?actOpt(list,r.act):opt(ACT,r.act)}</select>${lk?'':'<button data-x="up" aria-label="上移">↑</button><button data-x="dn" aria-label="下移">↓</button>'}${!lk||mine?'<button data-x="del" aria-label="刪除規則">✕</button>':''}</div>
+    <div class="ln a"><button class="actb" data-x="act"${canA?'':' disabled'}>${esc(ACT[r.act]?.n||'')}　▾</button><select data-k="act" hidden aria-hidden="true">${list?actOpt(list,r.act):opt(ACT,r.act)}</select>${lk?'':'<button data-x="up" aria-label="上移">↑</button><button data-x="dn" aria-label="下移">↓</button>'}${!lk||mine?'<button data-x="del" aria-label="刪除規則">✕</button>':''}</div>
   </li>`;
 }
 function renderEditor(){
@@ -578,10 +599,10 @@ function renderEditor(){
   if(!S.edit)return;
   $('edTitle').textContent=`編輯「${S.modes[S.sel].n}」`;$('mname').value=S.modes[S.sel].n;
   $('rules').innerHTML=cur().map(ruleHTML).join('');
-  $('els').innerHTML=opt(ACT,S.modes[S.sel].els||'idle');
+  $('els').innerHTML=opt(ACT,S.modes[S.sel].els||'idle');$('elsB').textContent=(ACT[S.modes[S.sel].els||'idle']?.n||'')+'　▾';
   const lk=locked();$('ed').disabled=lk;$('lock').hidden=!lk;
   const tl=LK();$('tutLock').hidden=!tl;$('tutLock').textContent=tl&&!tl.cond0&&!tl.act0&&!tl.add?'這一課不用改規則，關掉回去比賽。':'教學中只開放這一課要改的地方。';
-  $('mname').disabled=!!tl;$('els').disabled=!!tl;$('presetRow').hidden=!!tl;$('add').hidden=!!tl&&!tl.add;$('order').hidden=!!tl;
+  $('mname').disabled=!!tl;$('els').disabled=!!tl;$('elsB').disabled=!!tl||lk;$('presetRow').hidden=!!tl;$('add').hidden=!!tl&&!tl.add;$('order').hidden=!!tl;
   $('fall').value=FALLS[S.fall]?S.fall:'stand';
 }
 function openEditor(){S.edit=true;save();renderEditor();tutTip()}
@@ -613,6 +634,24 @@ $('edClose').onclick=closeEditor;
 $('editor').addEventListener('click',e=>{if(e.target.id==='editor')closeEditor()});
 $('mname').addEventListener('input',e=>{if(locked())return;S.modes[S.sel].n=e.target.value.trim()||'新模式';save();renderModes()});
 $('els').onchange=e=>{if(locked())return;S.modes[S.sel].els=e.target.value;save();tutTip()};
+$('elsB').onclick=()=>{if(locked()||LK())return;openAct('els',null)};
+let actFor=null,actList=null,actTab=0;
+function openAct(target,list){actFor=target;actList=list;const cur0=target==='els'?S.modes[S.sel].els:cur()[target].act;
+  const g=AGROUP.findIndex(([,ks])=>ks.includes(cur0));actTab=list?AGROUP.findIndex(([,ks])=>ks.some(k=>list.includes(k))):Math.max(0,g);renderAct(cur0);$('actPk').hidden=false}
+function renderAct(cur0){
+  const groups=AGROUP.filter(([,ks])=>!actList||ks.some(k=>actList.includes(k)));
+  if(actTab>=AGROUP.length||!groups.includes(AGROUP[actTab]))actTab=AGROUP.indexOf(groups[0]);
+  $('apTabs').innerHTML=groups.map(gp=>{const j=AGROUP.indexOf(gp);return`<button data-at="${j}" aria-pressed="${j===actTab}">${gp[0]}</button>`}).join('');
+  $('apList').innerHTML=AGROUP[actTab][1].filter(k=>!actList||actList.includes(k)).map(k=>`<button data-a="${k}" aria-pressed="${k===cur0}">${ACT[k].n}<small>${esc(ACT[k].d.split('，')[0])}</small></button>`).join('');
+}
+$('apClose').onclick=()=>{$('actPk').hidden=true};
+$('actPk').addEventListener('click',e=>{
+  if(e.target.id==='actPk'){$('actPk').hidden=true;return}
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.at!=null){actTab=+t.dataset.at;renderAct(actFor==='els'?S.modes[S.sel].els:cur()[actFor]?.act);return}
+  const a=t.dataset.a;if(!a||!ACT[a]||locked())return;if(actList&&!actList.includes(a))return;
+  if(actFor==='els')S.modes[S.sel].els=a;else if(cur()[actFor])cur()[actFor].act=a;
+  $('actPk').hidden=true;renderEditor();changed()});
 const changed=()=>{save();tutTip();renderModes()};
 $('rules').addEventListener('change',e=>{
   if(locked())return;const li=e.target.closest('.rule'),k=e.target.dataset.k;if(!li||!k)return;
@@ -626,6 +665,7 @@ let pickFor=null,d0=null;
 $('rules').addEventListener('click',e=>{
   const m=e.target.dataset.x;if(!m||locked())return;const L=cur(),i=+e.target.closest('.rule').dataset.i;
   if(m==='addc'){pickFor=i;openPicker();return}
+  if(m==='act'){const tl=LK(),r=L[i],first=i===0&&!r.mine;openAct(i,!tl?null:r.mine?(tl.acts||[r.act]):first&&tl.act0?tl.act0:[r.act]);return}
   if(m==='delc'){L[i].cs.splice(+e.target.closest('.cc').dataset.j,1)}
   else if(m==='del')L.splice(i,1);
   else{const j=m==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
@@ -634,9 +674,13 @@ $('rules').addEventListener('click',e=>{
 $('add').onclick=()=>{if(locked())return;pickFor='new';openPicker()};
 /* condition picker: common chips, then a categorized menu */
 $('quick').innerHTML=QUICK.map(([l],i)=>`<button data-q="${i}">${l}</button>`).join('');
-$('cats').innerHTML=CATS.map(([t,ks])=>`<div class="cat"><h3>${t}</h3><div class="chips">${ks.map(k=>`<button data-c="${k}">${CONDS[k].n}</button>`).join('')}</div></div>`).join('');
-function openPicker(){const tl=LK();d0=tl&&tl.chips;$('quick').querySelectorAll('button').forEach(b=>b.hidden=!!d0&&!d0.includes(QUICK[+b.dataset.q][0]));$('picker').hidden=false;$('cats').hidden=true;$('moreBtn').hidden=!!tl;$('pkTitle').textContent=pickFor==='new'?'新規則：先選一個條件':'再加一個條件（要同時成立）'}
-$('moreBtn').onclick=()=>{$('cats').hidden=false;$('moreBtn').hidden=true};
+const CTABS=[['常用',null],['距離',['inslash','inthrust','dist']],['對手',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['其他',['myparry','wall','time']]];
+$('cats').innerHTML=CTABS.slice(1).map(([t,ks],j)=>`<div class="chips" data-ct="${j+1}" hidden>${ks.map(k=>`<button data-c="${k}">${CONDS[k].n}</button>`).join('')}</div>`).join('');
+function pickTab(j){$('pkTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.pt===j));$('quick').hidden=j!==0;$('cats').querySelectorAll('[data-ct]').forEach(d=>d.hidden=+d.dataset.ct!==j)}
+function openPicker(){const tl=LK();d0=tl&&tl.chips;$('quick').querySelectorAll('button').forEach(b=>b.hidden=!!d0&&!d0.includes(QUICK[+b.dataset.q][0]));
+  $('pkTabs').innerHTML=(tl?CTABS.slice(0,1):CTABS).map(([t],j)=>`<button data-pt="${j}">${t}</button>`).join('');pickTab(0);
+  $('picker').hidden=false;$('pkTitle').textContent=pickFor==='new'?'新規則：先選一個條件':'再加一個條件（要同時成立）'}
+$('pkTabs').onclick=e=>{const j=e.target.dataset.pt;if(j!=null)pickTab(+j)};
 $('pkClose').onclick=()=>{$('picker').hidden=true};
 $('picker').addEventListener('click',e=>{
   if(e.target.id==='picker'){$('picker').hidden=true;return}
@@ -693,7 +737,9 @@ $('chap').onclick=e=>{const b=e.target.closest('[data-ch]');if(b&&!b.disabled)st
 $('home').onclick=e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(!g)return;
   if(g==='story')showPage('storyPg');
   else if(g==='free'){leaveTut();S.play='free';save();hidePages();reset()}
-  else if(g==='online')showPage('onPg')};
+  else if(g==='online')showPage('onPg');
+  else if(g==='prac'){leaveTut();S.play='practice';save();hidePages();reset()}};
+function pracNext(){S.prac=((S.prac||0)+1)%PRAC().length;save();reset()}
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showPage('home'));
 $('homeBtn').onclick=()=>showPage('home');
 /* ---------- online ---------- */
@@ -705,9 +751,9 @@ const toCode=()=>'RF1:'+btoa(unescape(encodeURIComponent(JSON.stringify({n:myNam
 function fromCode(t){try{t=String(t).trim();if(!t.startsWith('RF1:'))return null;const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));const modes=cleanModes(o.m);if(!modes.some(m=>m))return null;return{name:String(o.n||'無名').slice(0,8),modes,id:hashStr(t)}}catch(e){return null}}
 function openOnline(){$('nick').value=S.nick||'';$('myCode').value=toCode();S.rr=S.rr||[];renderOn(false);onSt(S.rr.length?'加好朋友的代碼後，按「開始循環賽」。':'互相交換代碼，電腦讓大家兩兩對打排名。')}
 $('nick').addEventListener('input',()=>{S.nick=myName();save();$('myCode').value=toCode()});
-$('copyBtn').onclick=async()=>{const c=toCode();$('myCode').value=c;try{await navigator.clipboard.writeText(c);onSt('已複製，傳給朋友。')}catch(e){$('myCode').select();onSt('長按上面的代碼複製。')}};
+$('copyBtn').onclick=async()=>{if(!hasAttack()){onSt('出場的模式裡至少要有一個會攻擊，才能交出代碼。');return}const c=toCode();$('myCode').value=c;try{await navigator.clipboard.writeText(c);onSt('已複製，傳給朋友。')}catch(e){$('myCode').select();onSt('長按上面的代碼複製。')}};
 $('addCode').onclick=()=>{const b=fromCode($('codeIn').value);if(!b){onSt('這個代碼看不懂，請整段貼上。');return}S.rr=(S.rr||[]).filter(x=>x.id!==b.id);S.rr.push(b);if(S.rr.length>15)S.rr.shift();$('codeIn').value='';save();renderOn(false);onSt(`加入了 ${b.name}。`)};
-$('rrGo').onclick=()=>{if(!(S.rr||[]).length){onSt('先加至少一個朋友的代碼。');return}roundRobin()};
+$('rrGo').onclick=()=>{if(!hasAttack()){onSt('出場的模式裡至少要有一個會攻擊。');return}if(!(S.rr||[]).length){onSt('先加至少一個朋友的代碼。');return}roundRobin()};
 /* one simulated match between two builds: each side opens with its first mode and moves to its next mode after losing a round */
 function playBuild(ma,mb,rng){
   const pick=(ms,i)=>{for(let k=1;k<=ms.length;k++){const j=(i+k)%ms.length;if(ms[j])return j}return i};
@@ -750,7 +796,7 @@ function loadPeer(){return new Promise((ok,no)=>{if(window.Peer)return ok();cons
 function endLive(){if(LIVE){try{LIVE.conn&&LIVE.conn.close()}catch(e){}try{LIVE.peer&&LIVE.peer.destroy()}catch(e){}}LIVE=null}
 function needName(){const n=myName();if(!n){rtSt('先輸入你的名字。');$('nick').focus();return null}S.nick=n;save();return n}
 async function hostRoom(best){
-  if(!needName())return;endLive();rtSt('開房間中…');
+  if(!needName())return;if(!hasAttack()){rtSt('出場的模式裡至少要有一個會攻擊。');return}endLive();rtSt('開房間中…');
   try{await loadPeer()}catch(e){rtSt('連不上連線服務，等一下再試。');return}
   const code=Array.from({length:5},()=>ROOMC[Math.floor(Math.random()*ROOMC.length)]).join('');
   const L=LIVE={role:'host',best,code,peer:new Peer(PFX+code),conn:null,bsel:0,ls:0};
@@ -760,7 +806,7 @@ async function hostRoom(best){
 }
 async function joinRoom(){
   const code=$('roomIn').value.trim().toUpperCase();if(!/^[A-Z0-9]{5}$/.test(code)){rtSt('房間代碼是 5 個字。');return}
-  if(!needName())return;endLive();rtSt('連線中…');
+  if(!needName())return;if(!hasAttack()){rtSt('出場的模式裡至少要有一個會攻擊。');return}endLive();rtSt('連線中…');
   try{await loadPeer()}catch(e){rtSt('連不上連線服務，等一下再試。');return}
   const L=LIVE={role:'guest',code,peer:new Peer(),conn:null,bl:0,bmi:0,best:2};
   L.peer.on('open',()=>{if(LIVE!==L)return;const c=L.peer.connect(PFX+code,{reliable:true});L.conn=c;wire(c)});
