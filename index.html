@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>規則格鬥：一刀</title>
+<meta name="claude:search" content="規則格鬥的一刀斃命版：兩個劍士照規則自己打，乾淨命中一刀就結束這回合，五戰三勝。招式有刺擊、劈砍、掃腿、弓步突刺、假動作、半步進退、架劍和招架，還有上中下段架勢；架劍只擋得住同一段的攻擊。上方是戰鬥畫面，下方六格模式可在比賽中切換，六堂短教學分別教時機、換招、招架、假動作和步法。像劍道或擊劍的策略遊戲">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1326;--panel:#1a2040;--panel2:#232a52;--ink:#f1f3fa;--mute:#a7b0d4;--line:#343d6b;--red:#ff5a4c;--blue:#45b3ff;--gold:#ffc94d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2a2152 0,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif}
+/* one screen, never scrolls: the fight box takes whatever height is left */
+main{max-width:640px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px;flex:none}
+header .hb{display:flex;gap:6px;align-items:center}
+h1{font-size:21px;line-height:1.05;font-weight:900;margin:0}
+h1 i{font-style:normal;color:var(--red)}h1 b{color:var(--blue)}
+.lv[hidden]{display:none}
+.lv{font-weight:900;color:var(--gold);background:#2a2212;border:1px solid var(--gold);border-radius:999px;padding:4px 12px;font-size:14px}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;font-weight:700}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.ghost{background:transparent;font-size:14px;min-height:40px}
+/* fight box */
+.box{background:linear-gradient(180deg,#1b2250,#121731);border:3px solid #4a5590;border-radius:18px;padding:6px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.4);flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.stage{flex:0 1 min(66vw,420px);min-height:0;container-type:size;position:relative;display:grid;place-items:center}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:0 2px 4px;flex:none}
+.who{display:grid;gap:3px}
+.who .top{display:flex;align-items:baseline;gap:6px;justify-content:space-between}
+.who .nm{font-weight:900;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .n{font-weight:900;font-variant-numeric:tabular-nums}
+.bar{height:12px;background:#0a0e1e;border-radius:6px;overflow:hidden;border:1px solid #000}
+.fill{height:100%;width:100%;transition:width .12s;background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.25) 9px 10px)}
+#hpA .nm{color:var(--red)}#hpA .fill{background-color:var(--red)}
+#hpB .nm{color:var(--blue)}#hpB .fill{background-color:var(--blue)}
+#hpB .top{flex-direction:row-reverse}#hpB .bar{transform:scaleX(-1)}
+.pips{display:inline-flex;gap:4px}.pips i{width:13px;height:13px;border-radius:50%;border:2px solid currentColor;display:block}.pips i.on{background:currentColor}
+#hpA .pips{color:var(--red)}#hpB .pips{color:var(--blue)}
+.rd{font-size:11px;color:var(--mute);text-align:center;line-height:1.2;white-space:nowrap}
+.clock{display:grid;place-items:center;width:38px;height:38px;margin:0 auto;border-radius:50%;background:#0a0e1e;border:2px solid var(--gold);font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;color:var(--gold)}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;box-shadow:inset 0 0 0 2px rgba(0,0,0,.4);border-radius:12px;background:#20294a}
+.over{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:6px}
+.msg{pointer-events:auto;animation:pop .25s ease-out;background:rgba(8,11,24,.9);border:2px solid var(--gold);border-radius:14px;padding:8px 14px;text-align:center;max-width:94%;max-height:100%;overflow-y:auto;display:grid;gap:6px;justify-items:center}
+.msg[hidden]{display:none}
+.msg b{font-size:20px;font-weight:900;line-height:1.2}
+.msg p{margin:0;font-size:14px;line-height:1.4;color:var(--ink)}
+.msg button{background:var(--gold);color:#1a1a1a;border-color:var(--gold);min-width:120px;font-size:17px}
+.ctrl{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;flex:none}
+.ctrl .go{background:var(--gold);color:#1a1a1a;border-color:var(--gold);font-size:17px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:38px;background:var(--panel2);padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#tip{margin:0 2px;color:var(--gold);font-size:14px;line-height:1.35;height:2.7em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:none}
+/* modes */
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:6px;flex:1 1 auto;min-height:clamp(60px,12dvh,110px);max-height:150px}
+.mode{min-height:0;height:auto;display:grid;align-content:center;justify-items:center;gap:1px;transition:transform .12s,box-shadow .2s;box-shadow:0 4px 0 #11152c;padding:2px 4px;overflow:hidden;border-radius:16px;border:2px solid var(--line);background:linear-gradient(180deg,#273064,#1d2449);text-align:center;line-height:1.2}
+.mode .no{font-size:12px;color:var(--mute);font-weight:700}
+.mode .mn{font-size:16px;font-weight:900;white-space:nowrap}
+.mode svg{width:20px;height:20px}
+.mode.empty{background:transparent;border-style:dashed;color:var(--mute);box-shadow:none}.mode.empty .mn{font-size:15px}
+.mode.tlock{opacity:.35}
+@media(max-height:640px){.mode .md,.mode svg{display:none}}
+.mode .md{font-size:12px;color:var(--mute);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode svg{color:var(--gold)}
+.mode:active{transform:translateY(3px);box-shadow:0 1px 0 #11152c}
+.mode[aria-pressed=true]{background:linear-gradient(180deg,#ff6a5c,#c7372c);border-color:#ffb3aa;box-shadow:0 4px 0 #6e1d17,0 0 18px rgba(255,90,76,.45)}
+.mode[aria-pressed=true] svg{color:#fff}
+.mode.lock svg{color:var(--mute)}
+.mode[aria-pressed=true] .no,.mode[aria-pressed=true] .md{color:#ffe4e0}
+.mode.cool{opacity:.5;filter:grayscale(.6)}
+.mode.lock{background:#161b36;border-style:dashed;color:var(--mute)}
+.mode.lock .mn{font-size:15px}
+.pulse{animation:pulse 1s ease-in-out infinite;border-color:var(--gold)!important}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,201,77,.5)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.row button{flex:1}
+#stats{color:var(--mute);font-size:14px;margin-top:8px}
+#stats:empty{display:none}
+#stats .w{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:4px;background:#0a0e1e}
+/* panels */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+.card[hidden]{display:none}
+.sheet{position:fixed;inset:0;background:rgba(5,8,20,.65);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.sheetIn{background:var(--panel);width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:0 12px 20px;border-top:3px solid var(--red);animation:up .22s ease-out}
+#picker .sheetIn{border-top-color:var(--gold);max-height:80dvh}
+#menu .sheetIn{border-top-color:var(--blue)}
+#menu .row button{min-width:40%}
+button:disabled.tl,select:disabled.tl,input:disabled.tl{opacity:.35}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.shHead{position:sticky;top:0;background:var(--panel);display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;z-index:1}
+.shHead h2{font-size:19px;margin:0}
+.shHead button{color:var(--gold);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:42px;border-radius:999px;font-weight:700;background:var(--panel2)}
+.more{width:100%;margin-top:10px;background:transparent;border-style:dashed}
+.cat{margin-top:12px}.cat h3{font-size:14px;color:var(--mute);margin:0 0 6px}
+.cc{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;background:#0c1126;border:1px solid var(--line);border-radius:12px;padding:3px 4px 3px 10px;font-size:15px}
+.cc select,.cc input{min-height:34px;font-size:15px}.cc input{width:58px}
+.cc button{min-height:34px;min-width:34px;padding:0;background:transparent;border:0;color:var(--mute)}
+.and{color:var(--gold);font-size:13px;font-weight:700}
+.addc{min-height:36px;border-radius:999px;font-size:14px;background:transparent;border-style:dashed}
+.els{display:flex;gap:8px;align-items:center;margin-top:10px;background:var(--panel2);border-radius:12px;padding:8px;border:2px solid transparent}
+.els.on{border-color:var(--gold)}
+.els span{color:var(--mute);font-size:14px}.els span:first-child{color:var(--ink);font-weight:700}
+.els select{flex:1}
+.card h2{font-size:18px;margin:0 0 8px}
+.lockmsg{background:#2a1e12;border:1px solid var(--gold);color:var(--gold);border-radius:10px;padding:6px 10px;font-size:14px;margin-bottom:8px}
+.lockmsg[hidden]{display:none}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled .rule{opacity:.7}
+.preset{display:flex;gap:8px;margin-bottom:8px}.preset select{flex:1}
+select,input{background:#0c1126;border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 8px;font-size:16px}
+input[type=number]{width:72px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 10px}
+ol.rules{list-style:none;margin:0;padding:0 0 0 12px;display:grid;gap:8px;counter-reset:r;border-inline-start:3px solid var(--gold);position:relative}
+.order{color:var(--gold);font-size:13px;font-weight:700;margin:0 0 6px}
+.rule{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:8px;display:grid;gap:6px;counter-increment:r}
+.rule.on{border-color:var(--gold)}
+.rule .ln{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rule .ln::before{color:var(--mute);font-size:14px;width:38px}
+.rule .ln.c::before{content:counter(r) " 如果";color:var(--ink);font-weight:700;width:auto}
+.rule .ln.a::before{content:"就"}
+.rule .ln.a select{flex:1}
+.rule .ln button{min-width:44px;padding:0}
+.add{width:100%;margin-top:8px;border-style:dashed;background:transparent}
+.fallrow{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:14px}.fallrow select{flex:1}
+ol.ro{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:r}
+ol.ro li{counter-increment:r;background:var(--panel2);border:2px solid transparent;border-radius:10px;padding:6px 10px;font-size:15px}
+ol.ro li::before{content:counter(r) ".";color:var(--mute);margin-inline-end:6px}
+ol.ro li.on{border-color:var(--gold)}
+ol.ro em{font-style:normal;color:var(--blue);font-weight:700}
+.covered ol.ro{filter:blur(6px);pointer-events:none;user-select:none}
+details{margin-top:10px;color:var(--mute);font-size:14px}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
+#log{max-height:260px;overflow-y:auto;font-size:14px;font-variant-numeric:tabular-nums;display:grid;align-content:start;gap:2px}
+#log div{padding:2px 6px;border-radius:5px;color:var(--ink)}
+#log .A{border-inline-start:3px solid var(--red)}#log .B{border-inline-start:3px solid var(--blue)}
+#log .sys{color:var(--gold);font-weight:700}
+#log span{color:var(--mute);margin-inline-end:6px}
+.foot{margin-top:12px;display:grid;gap:8px;color:var(--mute);font-size:13px}
+/* full-screen pages: home menu, story map, online list */
+.page{position:fixed;inset:0;z-index:15;background:radial-gradient(120% 60% at 50% 0,#2a2152 0,var(--bg) 60%),var(--bg);display:flex;justify-content:center}
+.pin{width:100%;max-width:640px;height:100%;display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.pin h1{font-size:30px;text-align:center;margin:8px 0 0}
+.pin .sub{text-align:center;color:var(--mute);margin:0;font-size:14px}
+.big{display:grid;gap:10px;flex:1 1 auto;min-height:0;align-content:center}
+.big button{min-height:0;height:clamp(58px,13dvh,92px);display:grid;align-content:center;justify-items:center;gap:2px;font-size:20px;font-weight:900;border-radius:16px;border:2px solid var(--line);background:linear-gradient(180deg,#273064,#1d2449);box-shadow:0 4px 0 #11152c}
+.big button small{font-size:13px;font-weight:400;color:var(--mute)}
+.big button.hi{background:linear-gradient(180deg,#ff6a5c,#c7372c);border-color:#ffb3aa}.big button.hi small{color:#ffe4e0}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.ptop h2{margin:0;font-size:20px}
+.chap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;flex:1 1 auto;min-height:0}
+.chap button{min-height:0;display:grid;align-content:center;justify-items:center;gap:0;border-radius:14px;line-height:1.25;padding:2px 6px}
+.chap button b{font-size:16px}.chap button span{font-size:12px;color:var(--mute)}
+.chap button.done{border-color:var(--gold)}.chap button.next{background:linear-gradient(180deg,#ff6a5c,#c7372c);border-color:#ffb3aa}.chap button.next span{color:#ffe4e0}
+.onl{display:grid;gap:8px;flex:none}
+.onl .me{display:flex;gap:8px}.onl .me input{flex:1;min-width:0}
+.onl p{margin:0;font-size:13px;color:var(--mute)}
+#onList{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:6px;list-style:none;margin:0;padding:0}
+#onList li{display:flex;align-items:center;gap:8px;background:var(--panel2);border-radius:12px;padding:6px 6px 6px 12px}
+#onList li .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#onList li .rec{font-size:13px;color:var(--mute);white-space:nowrap}
+#onList li.mine{border:1px solid var(--gold)}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:none}.tabs button{flex:1;border:0;border-radius:0}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#libList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#libList li{display:flex;align-items:center;gap:6px;background:var(--panel2);border-radius:12px;padding:6px 6px 6px 12px;border:2px solid transparent}
+#libList li.on{border-color:var(--red)}
+#libList li div{flex:1;min-width:0;display:grid}#libList li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#libList li span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#libList li button{min-height:40px;padding:0 10px}#libList li .ld[aria-pressed=true]{background:var(--red);border-color:#ffb3aa}
+#libList li.empty{padding:0;background:transparent}#libList li.empty button{flex:1;border-style:dashed;background:transparent;color:var(--mute)}
+.skip{background:transparent;border-style:dashed;color:var(--mute);font-size:14px;min-height:40px;flex:none}
+.msg .b2{background:transparent;color:var(--mute);border-color:var(--line);min-width:0;font-size:14px;min-height:38px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><i>規則</i><b>格鬥</b>：一刀</h1>
+  <span class="hb"><span class="lv" id="lv" hidden>Lv 1</span><button class="ghost" id="homeBtn">⌂ 選單</button><button class="ghost" id="menuBtn" aria-haspopup="dialog">☰ 更多</button></span>
+</header>
+
+<section class="box" aria-label="戰鬥畫面">
+  <div class="hud">
+    <div class="who" id="hpA"><div class="top"><span class="nm">赤</span><span class="pips"></span></div></div>
+    <div><div class="clock" id="clock">60</div><div class="rd" id="rd">第 1 回合</div></div>
+    <div class="who" id="hpB"><div class="top"><span class="nm" id="foeTag">蒼</span><span class="pips"></span></div></div>
+  </div>
+  <div class="stage"><canvas id="cv" aria-label="擂台"></canvas>
+  <div class="over"><div class="msg" id="msg" hidden><b id="msgT"></b><p id="msgP"></p><button id="msgB"></button><button class="b2" id="msgB2" hidden></button></div></div></div>
+</section>
+
+<div class="ctrl">
+  <button class="go" id="play">開始</button>
+  <button id="reset">重來</button>
+  <button id="editBtn">編輯</button>
+  <span class="seg" id="speed"><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span>
+</div>
+<p id="tip"></p>
+
+<section class="modes" id="modes" aria-label="模式切換"></section>
+
+
+<div class="sheet" id="editor" hidden role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="edTitle"></h2><button class="ghost" id="edClose">完成</button></div>
+    <p class="lockmsg" id="edTip" hidden></p>
+    <p class="lockmsg" id="tutLock" hidden>教學中只開放這一課要改的地方。</p>
+    <p class="lockmsg" id="lock" hidden>比賽中不能改規則，只能點模式切換。打完或按「重來」就能改。</p>
+    <fieldset id="ed">
+      <label class="fallrow">模式名稱<input id="mname" maxlength="6" aria-label="模式名稱"></label>
+      <div class="preset" id="presetRow"><select id="preset" aria-label="套用套路"></select><button id="apply">套用</button></div>
+      <p class="hint">由上往下檢查，第一條「條件全部成立、動作沒在冷卻」的規則會執行；一條規則可以有好幾個條件（全部成立才算）。都不成立就做「其他情況」。</p>
+      <p class="order" id="order">檢查順序：由上往下 ↓，用 ↑ ↓ 調整</p>
+      <ol class="rules" id="rules"></ol>
+      <button class="add" id="add">＋ 新增規則</button>
+      <div class="els"><span>最後：其他情況</span><span>就</span><select id="els" aria-label="其他情況的動作"></select></div>
+      <select id="fall" hidden aria-hidden="true"></select>
+    </fieldset>
+    <details><summary>動作說明</summary><table id="acts"><thead><tr><th>動作</th><th>效果</th><th>冷卻</th></tr></thead><tbody></tbody></table></details>
+  </div>
+</div>
+<div class="sheet" id="libSh" hidden role="dialog" aria-modal="true" aria-labelledby="libTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="libTitle">模式庫</h2><button class="ghost" id="libClose">完成</button></div>
+    <p class="hint">最多 6 個模式，出場選 3 個。</p>
+    <p class="lockmsg" id="libTip" hidden></p>
+    <ol id="libList"></ol>
+  </div>
+</div>
+<div class="sheet" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pkTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="pkTitle">選一個條件</h2><button class="ghost" id="pkClose">取消</button></div>
+    <p class="hint">常用</p>
+    <div class="chips" id="quick"></div>
+    <button class="more" id="moreBtn">更多條件…</button>
+    <div id="cats" hidden></div>
+  </div>
+</div>
+
+</main>
+<div class="page" id="home" hidden><div class="pin">
+  <h1><i style="font-style:normal;color:var(--red)">規則</i><b style="color:var(--blue)">格鬥</b>：一刀</h1>
+  <p class="sub">寫好規則，讓劍士自己打。</p>
+  <div class="big">
+    <button data-go="story" id="goStory">故事模式<small id="storySub">跟師父學招，一路打上本堂</small></button>
+    <button data-go="free" id="goFree">自由戰鬥<small id="freeSub">一關一個新對手，每關 3 次機會</small></button>
+    <button data-go="online">連線模式<small>循環賽・即時對戰</small></button>
+  </div>
+</div></div>
+<div class="page" id="storyPg" hidden><div class="pin">
+  <div class="ptop"><h2>故事模式</h2><button class="ghost" data-back="1">← 選單</button></div>
+  <p class="sub">前 7 關是教學，跟師父學招、慢慢開格子。</p>
+  <div class="chap" id="chap"></div>
+  <button class="skip" id="skipBtn">跳過教學，直接到第 8 關</button>
+</div></div>
+<div class="page" id="onPg" hidden><div class="pin">
+  <div class="ptop"><h2>連線模式</h2><button class="ghost" data-back="1">← 選單</button></div>
+  <div class="tabs" id="onTabs"><button data-tab="rr" aria-pressed="true">循環賽</button><button data-tab="rt" aria-pressed="false">即時對戰</button></div>
+  <div class="onl" id="rrBox">
+    <div class="me"><input id="nick" maxlength="8" placeholder="你的名字" aria-label="你的名字"><button id="pubBtn">交出我的 3 格</button></div>
+    <p id="onSt">交出出場的 3 個模式，電腦讓大家兩兩對打排名。</p>
+  </div>
+  <ol id="onList"></ol>
+  <div class="onl" id="rtBox" hidden><p id="rtSt">即時對戰：兩個人同時開著這頁，當下換模式，三戰兩勝或五戰三勝。下一版推出。</p></div>
+</div></div>
+<div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mnTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="mnTitle">更多</h2><button class="ghost" id="mnClose">關閉</button></div>
+    <div class="row"><button id="newFoe">換對手</button><button id="sim">模擬 100 場</button></div>
+    <div id="stats"></div>
+<section class="card" id="foeCard">
+  <h2>對手：<span id="foeName"></span></h2>
+  <p class="hint" id="foeDesc"></p>
+  <ol class="ro" id="foeRules"></ol>
+  <div class="row"><button class="ghost" id="peek">偷看規則</button></div>
+  <details><summary>戰鬥紀錄</summary><div id="log" aria-live="off"></div></details>
+</section>
+
+<div class="foot"><span>一刀版：乾淨命中一刀拿下一回合。整場 60 秒，時間到算平手。比賽中換模式：任一方出手後，或距離上次換模式 10 秒後。</span><span class="row"><button class="ghost" id="sndBtn">音效：開</button> <button class="ghost" id="tutBtn">故事地圖</button></span></div>
+  </div>
+</div>
+
+
+<script>
+{
+/*SIM-START*/
+/* one-hit version: a clean hit ends the round. Same sword and moves for both sides. */
+const W=600,MINSEP=34,DT=1/30,CONTACT=.07,MATCH_T=60,TMAX=60;
+const ACT={
+  idle:{n:'待機',d:'持劍站定'},
+  fwd:{n:'前進',d:'走向對手，速度 110'},
+  creep:{n:'小步逼近',d:'小心往前挪，速度 50'},
+  back:{n:'後退',d:'往後退，速度 85'},
+  halfin:{n:'半步進',d:'快速往前半步，約 30',lock:.18,sp:170},
+  halfout:{n:'半步退',d:'快速往後半步，約 30',lock:.18,sp:-170},
+  dashb:{n:'後跳',d:'瞬間往後跳約 100',cd:1.6,lock:.25,sp:-400},
+  thrust:{n:'刺擊（中段）',d:'快刺，前搖 0.15 秒，刺擊距離 105，打中段',cd:.6,wind:.15,rec:.3,reach:105,line:'mid',pose:'thrust'},
+  slash:{n:'劈砍（上段）',d:'舉劍往頭劈下，前搖 0.32 秒，揮刀距離 90，打上段',cd:1,wind:.32,rec:.4,reach:95,line:'high',pose:'slash'},
+  sweep:{n:'掃腿（下段）',d:'低砍腳，前搖 0.25 秒，劍長 85，打下段',cd:1,wind:.25,rec:.4,reach:85,line:'low',pose:'sweep'},
+  lunge:{n:'弓步突刺（中段）',d:'前搖時往前踏約 90 再刺，打中段',cd:1.6,wind:.22,rec:.45,reach:100,lunge:410,line:'mid',pose:'thrust'},
+  feint:{n:'假動作',d:'做出要刺的樣子 0.2 秒但不出手，引對手反應；之後 0.2 秒有空檔',cd:.9,wind:.2,rec:.2,fake:1,pose:'thrust'},
+  guard:{n:'架劍',d:'舉劍防守 0.4 秒，只擋得住「跟自己架勢同一段」的攻擊',lock:.4},
+  parry:{n:'招架',d:'撥劍 0.35 秒，任何一段都擋得下，對手僵住 0.6 秒；時機不對就白費，冷卻 1 秒',cd:1,lock:.35},
+  sthigh:{n:'換上段架勢',d:'架勢改上段（擋劈砍）',lock:.12,st:'high'},
+  stmid:{n:'換中段架勢',d:'架勢改中段（擋刺擊）',lock:.12,st:'mid'},
+  stlow:{n:'換下段架勢',d:'架勢改下段（擋掃腿）',lock:.12,st:'low'}
+};
+const LINE={high:'上段',mid:'中段',low:'下段'};
+const CONDS={dist:{n:'距離',num:1},inslash:{n:'對手進入揮刀距離'},inthrust:{n:'對手進入刺擊距離'},opatk:{n:'對手出手前搖'},opfeint:{n:'對手剛假動作'},oprec:{n:'對手收招中（空檔）'},opstun:{n:'對手僵住'},
+  opapp:{n:'對手正在靠近'},opret:{n:'對手正在後退'},opguard:{n:'對手在架劍'},opparry:{n:'對手在招架'},
+  ophigh:{n:'對手上段架勢'},opmid:{n:'對手中段架勢'},oplow:{n:'對手下段架勢'},myparry:{n:'我的招架冷卻中'},
+  time:{n:'比賽剩餘秒數',num:1},wall:{n:'我背後靠牆'},always:{n:'一律'}};
+const OPS={ge:'≥',le:'≤',bt:'介於'};
+const FALLS={stand:{n:'原地站起',d:'',down:1,getup:.4,move:0}};
+const NOCTL={air:1,down:1,getup:1};
+const R=(c,op,a,b,act)=>({c,op,a,b,act});
+const PRESETS={
+  straight:{n:'直刺',r:[R('opatk','ge',0,0,'parry'),R('dist','le',105,0,'thrust'),R('always','ge',0,0,'fwd')]},
+  bait:{n:'誘敵',r:[R('oprec','ge',0,0,'thrust'),R('opstun','ge',0,0,'slash'),R('dist','le',120,0,'feint'),R('always','ge',0,0,'creep')]},
+  wait:{n:'守勢',r:[R('opatk','ge',0,0,'parry'),R('opstun','ge',0,0,'slash'),R('oprec','ge',0,0,'thrust'),R('always','ge',0,0,'idle')]},
+  lunger:{n:'弓步',r:[R('oprec','ge',0,0,'thrust'),R('dist','bt',140,185,'lunge'),R('dist','le',60,0,'halfout'),R('always','ge',0,0,'creep')]}
+};
+const TUT={prompt:0};
+const ri=(rng,a,b)=>Math.round(a+rng()*(b-a));
+const STYLES=[
+  {n:'猛攻型',desc:'一路往前壓，進到劍長就出手。',make:g=>[R('dist','le',ri(g,85,95),0,g()<.5?'slash':'sweep'),R('dist','le',ri(g,98,105),0,'thrust'),R('always','ge',0,0,g()<.5?'fwd':'creep')]},
+  {n:'假動作型',desc:'先用假動作騙你出手或招架，再趁空檔進攻。',make:g=>[R('oprec','ge',0,0,'thrust'),R('opstun','ge',0,0,'thrust'),R('opparry','ge',0,0,'halfin'),R('dist','le',ri(g,112,125),0,'feint'),R('dist','le',104,0,'thrust'),R('always','ge',0,0,'creep')]},
+  {n:'守勢型',desc:'站著等你出手，招架後反擊。',make:g=>[R('opatk','ge',0,0,g()<.7?'parry':'guard'),R('opstun','ge',0,0,'thrust'),R('oprec','ge',0,0,'thrust'),R('time','le',ri(g,5,9),0,'fwd'),R('always','ge',0,0,g()<.5?'idle':'creep')]},
+  {n:'擊劍型',desc:'保持一劍距離，找空檔弓步突刺。',make:g=>[R('oprec','ge',0,0,'thrust'),R('opatk','ge',0,0,'halfout'),R('dist','le',ri(g,50,65),0,'halfout'),R('dist','bt',ri(g,135,150),ri(g,170,185),'lunge'),R('always','ge',0,0,'creep')]},
+  {n:'架勢型',desc:'看你的架勢，挑你沒在防的那一段打。',make:g=>{const d=ri(g,88,95),C=(c,op='ge',a=0)=>({c,op,a,b:0});return[R('opatk','ge',0,0,'guard'),{cs:[C('dist','le',d),C('opmid')],act:g()<.5?'slash':'sweep'},{cs:[C('dist','le',d),C('ophigh')],act:'sweep'},{cs:[C('dist','le',d),C('oplow')],act:'slash'},R('always','ge',0,0,'creep')]}}
+];
+function designBlue(rng){const s=STYLES[Math.floor(rng()*STYLES.length)];return{style:s.n,desc:s.desc,r:s.make(rng),st:['mid','high','low'][Math.floor(rng()*3)]}}
+
+function fighter(id,x){return{id,x,px:x,vel:0,mv:0,flash:0,y:0,vy:0,hp:1,cd:{},act:'idle',t:0,el:0,phase:null,stun:0,kbv:0,rule:-1,dir:1,fall:'stand',ft:0,st:'mid',feintAt:-9}}
+function newFight(quiet,gap=300,stB='mid'){const F={t:0,f:[fighter('A',300-gap/2),fighter('B',300+gap/2)],proj:[],fx:[],log:[],over:null,quiet};F.f[1].st=stB;return F}
+function say(F,who,txt){if(!F.quiet)F.log.push({t:F.t,who,txt})}
+function cond(r,f,o,F){
+  let v;
+  switch(r.c){
+    case'dist':v=Math.abs(f.x-o.x);break;
+    case'inslash':return Math.abs(f.x-o.x)<=REACH.slash;
+    case'inthrust':return Math.abs(f.x-o.x)<=REACH.thrust;
+    case'opatk':return o.phase==='wind';
+    case'opfeint':return F.t-o.feintAt<.45;
+    case'oprec':return o.phase==='rec';
+    case'opstun':return o.act==='stun';
+    case'opapp':return (f.x>o.x?o.vel:-o.vel)>25;
+    case'opret':return (f.x>o.x?o.vel:-o.vel)<-25;
+    case'opguard':return o.act==='guard';
+    case'opparry':return o.act==='parry';
+    case'ophigh':return o.st==='high';case'opmid':return o.st==='mid';case'oplow':return o.st==='low';
+    case'myparry':return f.cd.parry>0;
+    case'time':v=MATCH_T-((F?F.t0||0:0)+(F?F.t:0));break;
+    case'wall':return (f.dir>0?f.x-20:W-20-f.x)<45;
+    default:return true;
+  }
+  const a=+r.a||0,b=+r.b||0;
+  return r.op==='ge'?v>=a:r.op==='le'?v<=a:(v>=Math.min(a,b)&&v<=Math.max(a,b));
+}
+const ruleOk=(r,f,o,F)=>r.cs?r.cs.every(c=>cond(c,f,o,F)):cond(r,f,o,F);
+function decide(f,o,rules,F){
+  for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i]}
+  return['idle',-1];
+}
+function start(F,f,o,act,i,rng){
+  const A=ACT[act],prev=f.act,prevRule=f.rule;
+  f.act=act;f.rule=i;f.el=0;
+  f.phase=A.wind?'wind':null;
+  f.t=A.wind?A.wind+A.rec+(rng()-.5)*.08:(A.lock||0);
+  if(A.cd)f.cd[act]=A.cd;
+  if(A.st){f.st=A.st}
+  if(prev!==act||prevRule!==i||A.cd||A.lock)say(F,f.id,`${A.n}${i>=0?`（規則 ${i+1}）`:'（沒有規則成立）'} 距離 ${Math.round(Math.abs(f.x-o.x))}`);
+}
+/* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
+function strike(F,f,o,A){
+  if(o.act==='parry'){f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
+  if(o.act==='guard'&&o.st===A.line){o.kbv=f.dir*90;F.stop=.07;F.fx.push({x:o.x,y:0,v:'擋',g:1,life:1});say(F,o.id,`架劍擋下${LINE[A.line]}`);return 'block'}
+  if(NOCTL[o.act])return 'miss';
+  /* the decision is made now, but the body reacts only when the blade visibly lands (CONTACT later) */
+  o.hp=0;o.dying=CONTACT;o.killer=f.dir;
+  if(!F.kill)F.kill={x:(f.x+o.x)/2,by:f.id,line:A.line,t:0,pend:1};f.zan=1;
+  say(F,f.id,`${A.n}命中，一本！`);return 'hit';
+}
+function step(F,rules,rng){
+  if(F.over&&F.over!=='?'){ /* keep the loser falling after the round ends */
+    for(const f of F.f){
+      /* finish the downstroke, then hold the cut (zanshin) */
+      f.mv*=.8;
+      if(f.zan&&STRIKE[f.act]){const A=ACT[f.act];f.el=Math.min(f.el+DT,A.wind+.15);f.phase='rec'}
+      if(f.dying>0){f.dying-=DT;if(f.dying<=0){f.dying=0;f.act='air';f.vy=-230;f.kbv=f.killer*260;f.phase=null;f.flash=1;if(F.kill)F.kill.pend=0;F.fx.push({x:f.x,y:0,v:'一本！',w:1,k:1,life:1.4})}continue}
+      if(f.act==='air'){f.x+=f.kbv*DT;f.vy+=1400*DT;f.y+=f.vy*DT;if(f.y>=0){f.y=0;f.vy=0;f.act='down';f.kbv=0}}f.x=Math.max(20,Math.min(W-20,f.x))}
+    return;
+  }
+  if(F.stop>0){F.stop-=DT;return}
+  F.t+=DT;
+  const[a,b]=F.f;a.dir=b.x>a.x?1:-1;b.dir=-a.dir;
+  for(const f of F.f){for(const k in f.cd)f.cd[k]-=DT}
+  const dec=F.f.map(f=>{const o=f===a?b:a;return f.stun<=0&&f.t<=0&&!NOCTL[f.act]?decide(f,o,rules[f.id],F):null});
+  F.f.forEach((f,k)=>{if(dec[k])start(F,f,k?a:b,dec[k][0],dec[k][1],rng)});
+  const hits=[];
+  for(const f of F.f){
+    const o=f===a?b:a;
+    f.x+=f.kbv*DT;f.kbv*=.75;if(Math.abs(f.kbv)<5)f.kbv=0;
+    if(f.stun>0){f.mv=0;f.stun-=DT;if(f.stun<=0){f.act='idle';f.rule=-1}continue}
+    const A=ACT[f.act];f.el+=DT;f.t-=DT;
+    const tgt=f.act==='fwd'?110:f.act==='creep'?50:f.act==='back'?-85:0;
+    f.mv+=(tgt-f.mv)*Math.min(1,DT*(tgt?6:10));f.x+=f.dir*f.mv*DT;
+    if(A.sp)f.x+=f.dir*A.sp*DT;
+    if(A.lunge&&f.phase==='wind')f.x+=f.dir*A.lunge*DT;
+    if(A.wind&&f.phase==='wind'&&f.el>=A.wind){f.phase='rec';if(A.fake){f.feintAt=F.t;say(F,f.id,'假動作！')}else hits.push([f,o,A])}
+    if(f.t<=0&&f.phase)f.phase=null;
+  }
+  /* both strikes land on the same frame: both resolve (相打ち) */
+  F.atk=(F.atk||0)+hits.length;
+  const res=hits.map(([f,o,A])=>{const d=Math.abs(f.x-o.x),rc=REACH[f.act]??A.reach;if(d<=rc)return[f,strike(F,f,o,A)];say(F,f.id,`${A.n}揮空（劍尖差 ${Math.round(d-rc)}）`);return[f,'miss']});
+  for(const f of F.f)f.x=Math.max(20,Math.min(W-20,f.x));
+  const gap=Math.abs(a.x-b.x);
+  if(gap<MINSEP){const push=(MINSEP-gap)/2,s=a.x<=b.x?1:-1;a.x-=s*push;b.x+=s*push;for(const f of F.f)f.x=Math.max(20,Math.min(W-20,f.x))}
+  for(const f of F.f){f.vel=f.vel*.7+((f.x-f.px)/DT)*.3;f.px=f.x}
+  const ka=a.hp<=0,kb=b.hp<=0;
+  if(ka||kb){F.over=ka&&kb?'D':ka?'B':'A';say(F,'sys',F.over==='D'?'相打ち（同時命中），這回合不算':`${{A:'赤',B:'蒼'}[F.over]} 拿下這回合`)}
+  else if((F.t0||0)+F.t>=MATCH_T){F.over='T';say(F,'sys','比賽時間到')}
+}
+/* best of 5: first to 3 round wins; starting distance changes a little each round */
+const GAPS=[300,320,280,340,260,300,320,280,340];
+function playMatch(rA,blue,rng,maxRounds=15){
+  const sc={A:0,B:0};let rd=0,t0=0;
+  while(sc.A<3&&sc.B<3&&rd<maxRounds&&t0<MATCH_T){const F=newFight(true,GAPS[rd%GAPS.length],blue.st||'mid');F.t0=t0;while(!F.over)step(F,{A:rA,B:blue.r},rng);t0+=F.t;if(F.over==='A'||F.over==='B')sc[F.over]++;rd++}
+  return sc.A>=3?'A':sc.B>=3?'B':'D';
+}
+/*SIM-END*/
+
+/* ---------- skeleton rig ----------
+   Local space: hip at (0,-34), facing +x, y down. Angles are world angles in degrees
+   (0 = forward, -90 = up, 90 = down). Each bone hangs from its parent's end, or from
+   a point `at` (0..1) along the parent. Poses list world angles per bone; the back arm
+   is solved with two-bone IK onto the sword grip, so both hands hold the sword.
+   Art can replace the drawn parts later: each bone has a slot name and draw order. */
+const RIG={
+  bones:[
+    {n:'hip',   p:null,   len:0},
+    {n:'torso', p:'hip',  len:28},
+    {n:'head',  p:'torso',len:16},
+    {n:'armF1', p:'torso',len:16,at:.9},
+    {n:'armF2', p:'armF1',len:15},
+    {n:'sword', p:'armF2',len:52},
+    {n:'armB1', p:'torso',len:16,at:.9,ik:1},
+    {n:'armB2', p:'armB1',len:15,ik:1},
+    {n:'legF1', p:'hip',  len:18},
+    {n:'legF2', p:'legF1',len:18},
+    {n:'legB1', p:'hip',  len:18},
+    {n:'legB2', p:'legB1',len:18}
+  ],
+  order:['legB1','legB2','armB1','armB2','torso','legF1','legF2','head','sword','armF1','armF2'],
+  hip:[0,-34],grip:-9,hurt:12
+};
+const P=(torso,head,a1,a2,sw,f1,f2,b1,b2,hip=0)=>({torso,head,armF1:a1,armF2:a2,sword:sw,legF1:f1,legF2:f2,legB1:b1,legB2:b2,hipY:hip});
+const POSE={
+  idle:      P(-86,-86, 52,-8,-32,  70,94, 116,98),
+  thrustWind:P(-94,-90, 96,40,-6,   76,94, 108,98, 1),
+  thrustHit:P(-66.6,-72, 2, 0, 0,  58,84, 128,110,-2),
+  slashWind: P(-98,-92,-72,-128,-160,80,92, 104,96),
+  slashHit:  P(-80,-80, 26,20,29.7, 64,86, 122,104,-2),
+  lungeWind: P(-88,-86, 40,-4,-14,  60,96, 116,100, 4),
+  lungeHit:  P(-70,-74, 39.3,0,0, 34,74, 142,170, 8),
+  guard:     P(-88,-86, 62,-28,-92, 80,92, 104,96, 1),
+  parry:     P(-86,-86, 40,-46,-62, 80,92, 104,96),
+  stun:      P(-110,-120,80,60,40, 90,96, 100,90),
+  air:       P(-120,-130,-30,-60,-40,50,20, 130,160),
+  down:      P(-90,-90, 120,100,80, 90,90, 92,92),
+  dashf:     P(-74,-80, 40,-6,-18,  50,90, 132,110,2),
+  dashb:     P(-100,-96,60,0,-40,  100,96, 70,96,-2),
+  sweepWind: P(-96,-92, 70,40,-150, 70,94, 116,98, 2),
+  sweepHit:  P(-60,-70, 40,40,44,   50,90, 130,104, 6),
+  idleHigh:  P(-88,-88, 10,-40,-60, 70,94, 116,98),
+  idleLow:   P(-84,-84, 64,30,24,   70,94, 116,98, 2),
+  guardHigh: P(-88,-86,-20,-60,-2,  70,94, 116,98, 1),
+  guardLow:  P(-82,-84, 70,20,62,   70,94, 116,98, 3)
+};
+const BI=Object.fromEntries(RIG.bones.map((b,i)=>[b.n,i]));
+const rad=d=>d*Math.PI/180;
+function lerpPose(a,b,t){const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*t;return o}
+const ease=t=>t<0?0:t>1?1:t*t*(3-2*t),easeOut=t=>t<0?0:t>1?1:1-(1-t)*(1-t);
+/* forward kinematics: returns world points per bone {x0,y0,x1,y1,a,len} */
+function fk(pose){
+  const out={},[hx,hy]=RIG.hip;
+  for(const b of RIG.bones){
+    if(b.ik)continue;
+    let x0,y0;
+    if(!b.p){x0=hx;y0=hy+(pose.hipY||0)}
+    else{const q=out[b.p],t=b.at??1;x0=q.x0+(q.x1-q.x0)*t;y0=q.y0+(q.y1-q.y0)*t}
+    const a=b.n==='hip'?0:rad(pose[b.n]);
+    out[b.n]={x0,y0,a,len:b.len,x1:x0+Math.cos(a)*b.len,y1:y0+Math.sin(a)*b.len};
+  }
+  /* back arm: two-bone IK to a point on the grip behind the front hand */
+  const s=out.sword,sh=out.armF1,tx=s.x0+Math.cos(s.a)*RIG.grip,ty=s.y0+Math.sin(s.a)*RIG.grip;
+  const L1=16,L2=15,dx=tx-sh.x0,dy=ty-sh.y0,d=Math.min(L1+L2-.01,Math.hypot(dx,dy)),base=Math.atan2(dy,dx);
+  const c=Math.acos(Math.max(-1,Math.min(1,(L1*L1+d*d-L2*L2)/(2*L1*d))));
+  const a1=base+c,ex=sh.x0+Math.cos(a1)*L1,ey=sh.y0+Math.sin(a1)*L1,a2=Math.atan2(ty-ey,tx-ex);
+  out.armB1={x0:sh.x0,y0:sh.y0,a:a1,len:L1,x1:ex,y1:ey};
+  out.armB2={x0:ex,y0:ey,a:a2,len:L2,x1:ex+Math.cos(a2)*L2,y1:ey+Math.sin(a2)*L2};
+  return out;
+}
+const tipOf=pose=>{const s=fk(pose).sword;return{x:s.x1,y:s.y1}};
+/* strike pose per attack; its sword tip decides the hit */
+const STRIKE={thrust:'thrustHit',slash:'slashHit',lunge:'lungeHit',sweep:'sweepHit'};
+const WIND={thrust:'thrustWind',slash:'slashWind',lunge:'lungeWind',sweep:'sweepWind'};
+const REACH={};for(const k in STRIKE)REACH[k]=tipOf(POSE[STRIKE[k]]).x+RIG.hurt;
+/* the pose a fighter shows right now, from its action and timers */
+function poseOf(f){
+  const A=ACT[f.act]||{},IDLE=f.st==='high'?POSE.idleHigh:f.st==='low'?POSE.idleLow:POSE.idle;
+  if(f.act==='down')return POSE.down;
+  if(f.act==='air')return POSE.air;
+  if(f.act==='getup')return lerpPose(POSE.idle,POSE.down,ease(f.ft/((FALLS[f.fall]||FALLS.stand).getup||.4)));
+  if(f.act==='stun')return POSE.stun;
+  if(STRIKE[f.act]){
+    const W=POSE[WIND[f.act]],H=POSE[STRIKE[f.act]];
+    if(f.phase==='wind')return lerpPose(IDLE,W,easeOut(f.el/A.wind));
+    const r=f.el-A.wind;
+    if(r<.06)return lerpPose(W,H,easeOut(r/.06));
+    if(r<.16)return H;
+    return lerpPose(H,IDLE,ease((r-.16)/Math.max(.1,A.rec)));
+  }
+  if(f.act==='feint'){if(f.phase==='wind')return lerpPose(IDLE,POSE.thrustWind,easeOut(f.el/A.wind*1.4));return lerpPose(POSE.thrustWind,IDLE,ease((f.el-A.wind)/A.rec))}
+  if(f.act==='halfin')return lerpPose(IDLE,POSE.dashf,.6);
+  if(f.act==='halfout')return lerpPose(IDLE,POSE.dashb,.6);
+  if(f.act==='guard')return f.st==='high'?POSE.guardHigh:f.st==='low'?POSE.guardLow:POSE.guard;
+  if(f.act==='parry')return lerpPose(POSE.idle,POSE.parry,easeOut(f.el/.08));
+  if(f.act==='dashf')return POSE.dashf;
+  if(f.act==='dashb')return POSE.dashb;
+  return IDLE;
+}
+/* walking: swing legs from the idle pose by movement speed */
+function walkPose(p,f,time){
+  const sp=Math.abs(f.mv||0);if(sp<8)return p;
+  const ph=time*(4+sp/14),amp=Math.min(22,sp/5),s=Math.sin(ph);
+  return {...p,legF1:p.legF1+s*amp,legF2:p.legF2+Math.max(0,s)*amp*.8,legB1:p.legB1-s*amp,legB2:p.legB2+Math.max(0,-s)*amp*.8,hipY:(p.hipY||0)+Math.abs(Math.cos(ph))*1.5};
+}
+
+const NAME={A:'赤',B:'蒼'},COL={A:'#ff5a4c',B:'#45b3ff'};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NO=['模式一','模式二','模式三','模式四','模式五','模式六'];
+/* a mode = list of rules {cs:[conditions], act} checked top-down, plus els: the 其他情況 action */
+const C=(c,op='ge',a=0,b=0)=>({c,op,a,b});
+const toMode=(n,d,rules)=>{const r=[],L=clone(rules);let els='idle';if(L.length&&L[L.length-1].c==='always')els=L.pop().act;for(const q of L)r.push({cs:q.c==='always'?[]:[C(q.c,q.op,q.a,q.b)],act:q.act});return{n,d,r,els}};
+const blank=()=>({n:'新模式',d:'自己設計',r:[],els:'idle'});
+const MODES=[
+  {n:'劈砍',d:'進到揮刀距離就劈',r:[{cs:[C('inslash')],act:'slash'}],els:'fwd'},
+  toMode('直刺','進到劍長就刺',[R('dist','le',105,0,'thrust'),R('always','ge',0,0,'fwd')]),
+  toMode('中段刺','一直刺中段',[R('dist','le',105,0,'thrust'),R('always','ge',0,0,'fwd')]),
+  toMode('誘敵','假動作騙出空檔',PRESETS.bait.r),
+  toMode('守勢','等對手出手',PRESETS.wait.r),
+  toMode('弓步','遠距離突刺',PRESETS.lunger.r)
+];
+const DEF_MODES=[MODES[0],null,null,null,null,null]; /* only 模式一 starts filled; the rest are ＋ 待新增 */
+const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
+const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
+const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手剛假動作',C('opfeint')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
+const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','opfeint','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
+/* tutorial: every lesson edits 模式一 (starts as 對手進入揮刀距離 → 劈砍, else 前進); default loses, one change wins */
+const has=(m,c,acts)=>m.r.some(r=>(!c||r.cs.some(q=>q.c===c))&&acts.includes(r.act));
+const TUTS={
+  1:{title:'第一刀',intro:'按開始。',blue:{style:'莽撞劍士',desc:'直直衝上來。',st:'mid',r:[R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}},
+  2:{title:'第 2 課：先出手',lock:{cond0:1,chips:['對手進入揮刀距離','距離 ≤ 115']},intro:'這個蒼比較早揮刀。',win:'你比他早出手，先砍到。',why:'他在距離 100 就揮刀，比你早。',hint:'把規則 1 的條件換成「距離 ≤ 115」（✕ 刪掉舊的，再按＋條件），比他早砍。',
+     ok:m=>m.r.some(r=>r.act==='slash'&&r.cs.length&&r.cs.every(q=>q.c==='dist'&&q.op==='le'&&q.a>=110&&q.a<=130)),
+     blue:{style:'急躁劍士',desc:'距離 100 就揮刀。',st:'mid',r:[R('dist','le',100,0,'slash'),R('always','ge',0,0,'fwd')]}},
+  3:{title:'第 3 課：換招',learn:'師父教你：刺擊、掃腿。',lock:{act0:['slash','thrust','sweep']},intro:'這個蒼擺上段架勢。',win:'他架上段，你打中段，擋不住。',why:'他架上段，劈砍是上段，剛好被擋。',hint:'把規則 1 的動作改成「刺擊（中段）」或「掃腿（下段）」。',ok:m=>has(m,null,['thrust','sweep']),
+     blue:{style:'上段架劍手',desc:'你一出手就架上段，再反擊。',st:'high',r:[R('opatk','ge',0,0,'guard'),R('oprec','ge',0,0,'slash'),R('always','ge',0,0,'idle')]}},
+  4:{title:'第 4 課：招架',learn:'師父教你：招架。',intro:'這個蒼用刺擊，刺得比你劈得遠。',win:'招架成功，他僵住，換你出手。',why:'刺擊距離 105，比你的揮刀距離 90 遠。',hint:'按「＋ 新增規則」，加一條「對手出手前搖 → 招架」。',add:1,lock:{add:1,chips:['對手出手前搖','對手正在靠近'],acts:['idle','parry','back']},ok:m=>has(m,'opatk',['parry']),
+     blue:{style:'刺擊手',desc:'進到刺擊距離就刺。',st:'mid',r:[R('dist','le',105,0,'thrust'),R('always','ge',0,0,'creep')]}},
+  5:{title:'第 5 課：假動作',learn:'師父教你：假動作。',intro:'這個蒼會招架。',win:'假動作騙到他的招架，他還在冷卻，擋不住你。',why:'你一出手他就招架，你僵住被反刺。',hint:'按「＋ 新增規則」，加一條「對手進入刺擊距離 → 假動作」。',add:1,lock:{add:1,chips:['對手進入刺擊距離','對手出手前搖'],acts:['idle','feint','thrust']},ok:m=>has(m,null,['feint']),
+     blue:{style:'招架手',desc:'等你出手才招架，再反刺。',st:'mid',r:[R('opatk','ge',0,0,'parry'),R('opstun','ge',0,0,'thrust'),R('always','ge',0,0,'idle')]}},
+  6:{title:'第 6 課：步法',learn:'師父教你：半步進、半步退。',intro:'這個蒼會從遠處弓步突刺。',win:'他刺空了，收招時被你劈中。',why:'弓步突刺衝得很遠，你走著走著就被刺到。',hint:'按「＋ 新增規則」，加一條「對手出手前搖 → 半步退」。',add:1,lock:{add:1,chips:['對手出手前搖','對手正在靠近'],acts:['idle','halfout','fwd']},ok:m=>has(m,'opatk',['halfout','dashb']),
+     blue:{style:'弓步劍士',desc:'距離 140～185 就弓步突刺。',st:'mid',r:[R('oprec','ge',0,0,'thrust'),R('dist','bt',140,185,'lunge'),R('always','ge',0,0,'creep')]}},
+  /* switching lesson: neither mode wins alone. Wait while he only parries, switch to 劈砍 when he charges */
+  7:{title:'第 7 課：換模式',learn:'第二格打開了。',intro:'這個蒼前 5 秒只等你出手，之後會衝過來。',win:'先等，看他衝過來才換劈砍，先砍到他。',why:'他前 5 秒只等你出手再招架。',hint:'這次用第 2 格「等待」開場，看到他衝過來，馬上點第 1 格「劈砍」。',swap:1,modes:[0,1],ok:()=>!!M.swUsed,
+     blue:{style:'沉不住氣的劍士',desc:'前 5 秒只招架，之後衝上來劈。',st:'mid',r:[{cs:[C('time','ge',55),C('opatk')],act:'parry'},R('opstun','ge',0,0,'thrust'),{cs:[C('time','ge',55)],act:'idle'},R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}}
+};
+const NT=7;
+/* story: one opponent per stop on the way up the mountain; each tests one idea; first to 2 wins */
+const STORY=[
+  {n:'山門',foe:'新弟子',lesson:1},{n:'石階',foe:'急性子師兄',lesson:2},{n:'前庭',foe:'上段師範',lesson:3},{n:'迴廊',foe:'刺擊手',lesson:4},
+  {n:'竹林',foe:'招架手',lesson:5},{n:'瀑布',foe:'弓步劍士',lesson:6},{n:'月台',foe:'沉不住氣的劍士',lesson:7},
+  {n:'鐘樓',foe:'反骨劍士',line:'師父：剩下的招式都教你了，三格全開。這人你靠近他就等，你不動他就衝。',win:'你沉住氣，等他自己送上門。',tip:'別走過去，等他來。',st:'mid',
+   r:[{cs:[C('opapp'),C('opatk')],act:'parry'},R('opstun','ge',0,0,'thrust'),{cs:[C('opapp')],act:'idle'},R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]},
+  {n:'本堂',foe:'掌門',line:'掌門什麼都會。找出他的破綻。',win:'你打敗了掌門！',tip:'他一出手，就是你的機會。',st:'mid',
+   r:[R('oprec','ge',0,0,'thrust'),R('opstun','ge',0,0,'thrust'),R('opatk','ge',0,0,'parry'),R('dist','bt',140,185,'lunge'),R('dist','le',104,0,'thrust'),R('always','ge',0,0,'creep')]}
+];
+const storyBlue=i=>{const c=STORY[i];return{style:c.foe,desc:c.line,st:c.st,r:clone(c.r)}};
+const FIRST_FIGHT=7; /* story index of the first non-lesson chapter */
+/* free battle: a fixed ladder of computer opponents (same for everyone), 3 tries per stage */
+function seeded(n){let a=(n*2654435761)>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const gauntBlue=n=>{const b=designBlue(seeded(n));b.style=`第 ${n} 關・${b.style}`;return b};
+const loadNow=()=>S.tut?[0,1,2]:S.load;
+const slotsOpen=()=>S.tut?(TUTS[S.tut].modes||[0]).length:3;
+/* shared data from other players is untrusted: keep only known actions, conditions and numbers */
+const num=v=>Math.max(-999,Math.min(999,+v||0));
+function cleanMode(m){
+  if(!m||typeof m!=='object'||!Array.isArray(m.r))return null;
+  const r=m.r.slice(0,12).filter(q=>q&&ACT[q.act]&&Array.isArray(q.cs)).map(q=>({act:q.act,cs:q.cs.slice(0,4).filter(c=>c&&CONDS[c.c]).map(c=>({c:c.c,op:OPS[c.op]?c.op:'le',a:num(c.a),b:num(c.b)}))}));
+  return{n:String(m.n||'模式').slice(0,6),d:'',r,els:ACT[m.els]?m.els:'idle'};
+}
+const cleanModes=a=>Array.from({length:6},(_,i)=>Array.isArray(a)?cleanMode(a[i]):null);for(const k in TUTS)TUTS[k].sel=0;
+const UNLOCK=[1,1,1,1,1,1]; /* all modes open from the start */
+const FIXED=()=>.8; /* tutorial fights use no randomness: same rules, same result */
+const ICON=['M6 4 L18 16 M14 18 L20 12','M3 12 H19 M15 8 L19 12 L15 16'],PEN='M4 20 L8 19 L19 8 L16 5 L5 16 Z M14 7 L17 10';
+const LOCK='M7 11 V8 A5 5 0 0 1 17 8 V11 M6 11 H18 V20 H6 Z';
+const svg=d=>`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const fresh=()=>({load:[0,null,null],gaunt:{stage:1,lives:3,best:0},play:'story',storyMax:0,storyCur:0,nick:'',pub:false,onW:0,onL:0,v:4,lvl:1,tut:1,tried:false,prompted:false,modes:clone(DEF_MODES),sel:0,blue:clone(TUTS[1].blue),speed:1,peek:false,fall:'stand',edit:false,snd:true});
+let S=fresh();
+try{const s=JSON.parse(localStorage.getItem('rulefight1hit')||'null');if(s&&s.v===4)S={...S,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem('rulefight1hit',JSON.stringify(S))}catch(e){}};
+if(!S.modes[S.sel])S.sel=0;
+const cur=()=>S.modes[S.sel].r;
+const modeRules=()=>compile(S.modes[S.sel]);
+const open=i=>S.lvl>=UNLOCK[i];
+
+let AC=null;
+function audioOn(){if(!S.snd||AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}
+function tone(type,f0,f1,dur,vol){if(!AC||!S.snd)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur)}catch(e){}}
+function noise(dur,vol,freq){if(!AC||!S.snd)return;try{const t=AC.currentTime,n=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();src.buffer=n;f.type='lowpass';f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(AC.destination);src.start(t)}catch(e){}}
+function sfx(x){if(x.k){noise(.35,1,700);tone('sine',120,40,.4,.6);tone('triangle',2200,600,.3,.12);return}if(x.w){if(x.v==='招架'){tone('triangle',1800,900,.25,.25);tone('square',2600,1400,.08,.05)}else noise(.18,.5,300)}else if(x.g){tone('triangle',1200,700,.15,.18)}else if(x.v>=12){noise(.22,.9,900);tone('sine',140,50,.25,.5)}else{noise(.1,.6,1800);tone('sine',260,120,.08,.25)}}
+$('sndBtn').onclick=()=>{S.snd=!S.snd;$('sndBtn').textContent='音效：'+(S.snd?'開':'關');if(S.snd)audioOn();save()};
+/* ---------- rendering ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d'),VW=640,VH=320,GY=262;
+const stars=Array.from({length:46},(_,i)=>[(i*97)%640,(i*53)%130+6,(i%3)+1]);
+const petals=Array.from({length:18},(_,i)=>({x:(i*71)%640,y:(i*37)%240,s:.6+(i%4)*.25,p:i}));
+let shake=0;
+/* the canvas fills whatever space the screen leaves; the scene keeps its shape, sits on the bottom, and extra room becomes sky */
+function fit(){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  const s=Math.min(cv.width/VW,cv.height/VH),ox=(cv.width-VW*s)/2,oy=cv.height-VH*s;
+  ctx.setTransform(1,0,0,1,0,0);const g=ctx.createLinearGradient(0,0,0,Math.max(1,oy+60*s));g.addColorStop(0,'#070a1c');g.addColorStop(1,'#0e1433');ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.setTransform(s,0,0,s,ox,oy)}
+function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function bg(time){
+  let g=ctx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#0e1433');g.addColorStop(.6,'#2a2456');g.addColorStop(1,'#5a3a62');
+  ctx.fillStyle=g;ctx.fillRect(0,0,VW,GY);
+  ctx.fillStyle='#fff';for(const[x,y,s]of stars){ctx.globalAlpha=.25+.3*Math.sin(time*2+x);ctx.fillRect(x,y,s*.8,s*.8)}ctx.globalAlpha=1;
+  ctx.fillStyle='#fbefc8';ctx.beginPath();ctx.arc(530,62,26,0,7);ctx.fill();ctx.globalAlpha=.12;ctx.beginPath();ctx.arc(530,62,52,0,7);ctx.fill();ctx.globalAlpha=1;
+  /* distant temple roofs */
+  ctx.fillStyle='#231d44';
+  ctx.beginPath();ctx.moveTo(0,190);ctx.lineTo(60,170);ctx.lineTo(130,185);ctx.lineTo(200,150);ctx.lineTo(280,178);ctx.lineTo(360,160);ctx.lineTo(450,182);ctx.lineTo(540,158);ctx.lineTo(640,176);ctx.lineTo(640,230);ctx.lineTo(0,230);ctx.fill();
+  ctx.fillStyle='#1a1536';
+  for(const[x,w,h]of[[90,110,58],[430,130,70]]){
+    ctx.beginPath();ctx.moveTo(x-12,GY-h);ctx.quadraticCurveTo(x+w/2,GY-h-26,x+w+12,GY-h);ctx.lineTo(x+w-6,GY-h+10);ctx.lineTo(x+6,GY-h+10);ctx.fill();
+    ctx.fillRect(x+10,GY-h+10,w-20,h-10);
+    ctx.fillStyle='rgba(255,201,120,.35)';for(let i=0;i<3;i++)ctx.fillRect(x+22+i*(w-44)/2-6,GY-h+24,12,16);ctx.fillStyle='#1a1536';
+  }
+  /* wooden dojo floor with perspective boards */
+  g=ctx.createLinearGradient(0,GY,0,VH);g.addColorStop(0,'#a0743f');g.addColorStop(1,'#6b4a26');
+  ctx.fillStyle=g;ctx.fillRect(0,GY,VW,VH-GY);
+  ctx.strokeStyle='rgba(60,35,15,.45)';ctx.lineWidth=1;
+  for(let i=-8;i<=16;i++){const x=320+(i-4)*48;line(320+(x-320)*.55,GY,x+(x-320)*.4,VH)}
+  for(const y of[GY+18,GY+40])line(0,y,VW,y);
+  ctx.fillStyle='#c79a5c';ctx.fillRect(0,GY,VW,4);
+  ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(0,GY+4,VW,8);
+  /* lanterns at the ring edges */
+  for(const x of[16,624]){
+    ctx.fillStyle='#2d1f14';ctx.fillRect(x-3,GY-110,6,112);
+    const fl=.85+.15*Math.sin(time*7+x);
+    ctx.globalAlpha=.2*fl;ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(x,GY-118,34,0,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#d9432f';rr(x-11,GY-134,22,30,8);
+    ctx.fillStyle='#2d1f14';ctx.fillRect(x-9,GY-136,18,4);ctx.fillRect(x-9,GY-106,18,4);
+    ctx.fillStyle=`rgba(255,220,140,${.5*fl})`;rr(x-6,GY-128,12,18,5);
+  }
+  /* drifting petals */
+  ctx.fillStyle='#ffc6d6';
+  for(const p of petals){const x=(p.x+time*14*p.s)%660-10,y=(p.y+time*18*p.s)%GY;ctx.globalAlpha=.7;ctx.save();ctx.translate(x,y);ctx.rotate(time*p.s+p.p);ctx.beginPath();ctx.ellipse(0,0,3*p.s+1,1.6,0,0,7);ctx.fill();ctx.restore()}
+  ctx.globalAlpha=1;
+}
+/* skins: one drawing per bone, in bone space (u along the bone, v across). Swap these for art later. */
+function boneSpace(b,fn){ctx.save();ctx.translate(b.x0,b.y0);ctx.rotate(b.a);fn(b.len);ctx.restore()}
+function limb(b,w,c){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';line(b.x0,b.y0,b.x1,b.y1)}
+const SKIN={
+  legB1:(b,k)=>limb(b,13,'#141930'),
+  legB2:(b,k)=>{limb(b,11,'#141930');ctx.fillStyle='#0b0d18';rr(b.x1-6,b.y1-3,16,4,2)},
+  legF1:(b,k)=>limb(b,13,'#1e2440'),
+  legF2:(b,k)=>{limb(b,11,'#1e2440');ctx.fillStyle='#0d0f1c';rr(b.x1-6,b.y1-3,17,4,2)},
+  armB1:(b,k)=>limb(b,7,'#cfc9be'),
+  armB2:(b,k)=>{limb(b,6,'#cfc9be');ctx.strokeStyle=k.dark;ctx.lineWidth=7;line(b.x0+(b.x1-b.x0)*.45,b.y0+(b.y1-b.y0)*.45,b.x1,b.y1)},
+  armF1:(b,k)=>limb(b,8,'#ece7dd'),
+  armF2:(b,k)=>{limb(b,7,'#ece7dd');ctx.strokeStyle=k.col;ctx.lineWidth=8;line(b.x0+(b.x1-b.x0)*.4,b.y0+(b.y1-b.y0)*.4,b.x1,b.y1);ctx.fillStyle=k.col;ctx.beginPath();ctx.arc(b.x1,b.y1,4.5,0,7);ctx.fill()},
+  torso:(b,k)=>boneSpace(b,L=>{
+    ctx.fillStyle='#e9e4da';rr(-4,-12,L+6,24,8);          /* gi */
+    ctx.fillStyle=k.dark;rr(7,-11,L-7,22,7);             /* do chest armour */
+    ctx.fillStyle=k.col;rr(L-12,-9,8,18,3);
+    ctx.fillStyle='rgba(255,255,255,.22)';ctx.fillRect(10,-8,L-14,2);
+    ctx.fillStyle=k.dark;for(let i=-1;i<=1;i++)rr(-12,i*7-3,10,6,2);   /* tare */
+  }),
+  head:(b,k)=>{const cx=b.x0+Math.cos(b.a)*10,cy=b.y0+Math.sin(b.a)*10;ctx.save();ctx.translate(cx,cy);ctx.rotate(b.a+Math.PI/2);
+    ctx.fillStyle='#1b2036';ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();
+    ctx.fillStyle='#d9dde8';rr(2,-8,9,16,3);ctx.strokeStyle='#1b2036';ctx.lineWidth=1.2;for(let y=-5;y<=5;y+=3.4)line(2,y,11,y);
+    ctx.fillStyle=k.col;ctx.fillRect(-12,6,10,3);
+    ctx.strokeStyle=k.col;ctx.lineWidth=2.5;const w=Math.sin(k.time*9)*3;line(-11,-4,-24,-1+w);line(-11,-4,-22,4+w);ctx.restore()},
+  sword:(b,k)=>boneSpace(b,L=>{
+    ctx.strokeStyle='#2b2118';ctx.lineWidth=5;line(-13,0,0,0);
+    ctx.fillStyle='#c9a24a';ctx.beginPath();ctx.ellipse(1,0,2.5,6,0,0,7);ctx.fill();
+    ctx.strokeStyle='#f4f7fc';ctx.lineWidth=3.2;line(3,0,L,0);
+    ctx.strokeStyle='rgba(150,170,205,.9)';ctx.lineWidth=1;line(5,1.2,L-2,1.2);
+    if(k.wind){ctx.fillStyle=k.col;ctx.globalAlpha=.5+.5*Math.sin(k.time*30);ctx.beginPath();ctx.arc(L,0,4,0,7);ctx.fill();ctx.globalAlpha=1}
+  })
+};
+function drawF(f,time,F){
+  const col=COL[f.id],dark=f.id==='A'?'#8e2a22':'#1d5c8f',A=ACT[f.act]||{},dead=F.over&&f.hp<=0&&!(f.dying>0),px=f.x+20;
+  const fl=FALLS[f.fall]||FALLS.stand,lying=f.act==='down'||(dead&&f.act!=='air');
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(px,GY+3,lying?30:18*Math.max(.5,1+f.y/200),5,0,0,7);ctx.fill();
+  const rc=REACH[f.act]??A.reach;
+  if(f.phase==='wind'&&rc){ctx.fillStyle=col;ctx.globalAlpha=.25+.15*Math.sin(time*30);ctx.fillRect(f.dir>0?px:px-rc,GY+6,rc,4);ctx.globalAlpha=1}
+  if(f.flash>0){ctx.globalAlpha=f.flash*.7;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(px,GY-50+f.y,30+20*(1-f.flash),56,0,0,7);ctx.fill();ctx.globalAlpha=1}
+  if(!lying&&!F.kill&&f.act!=='getup'&&f.act!=='air'){ctx.fillStyle=col;ctx.font='900 15px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillText(NAME[f.id]+'・'+({high:'上',mid:'中',low:'下'}[f.st]||''),px,GY-116+f.y)}
+  ctx.save();ctx.translate(px,GY+f.y);ctx.scale(f.dir,1);
+  const sg=(f.dir>0?f.x:W-f.x)<110?1:-1;
+  if(lying){ctx.rotate(1.4*sg);ctx.translate(8*sg,-6)}
+  else if(f.act==='air')ctx.rotate(.7*sg);
+  else if(f.act==='getup')ctx.rotate(1.4*sg*Math.max(0,f.ft/fl.getup));
+  let pose=poseOf(lying&&dead?{...f,act:'down'}:f);
+  if(!F.over||!lying)pose=walkPose(pose,f,time);
+  if(f.act==='parry')pose={...pose,sword:pose.sword+Math.sin(f.el*25)*14};
+  if(pose===POSE.idle)pose={...pose,hipY:Math.sin(time*3+(f.id==='A'?0:1))*.8};
+  const B=fk(pose),k={col,dark,time,wind:f.phase==='wind'};
+  /* sword arc: sampled along the swing from windup to strike pose, so the cut reads as a curve */
+  if(STRIKE[f.act]&&f.phase==='rec'){
+    const r=f.el-A.wind,prog=Math.min(1,r/.06),fade=f.zan&&F.over?1:Math.max(0,1-Math.max(0,r-.1)/.2);
+    if(fade>0&&prog>0){const Wp=POSE[WIND[f.act]],Hp=POSE[STRIKE[f.act]],pts=[];
+      for(let j=0;j<=10;j++){const q=fk(lerpPose(Wp,Hp,easeOut(prog*j/10))).sword;pts.push([q.x1,q.y1])}
+      for(let j=1;j<pts.length;j++){const u=j/10;ctx.strokeStyle=f.zan?`rgba(255,226,150,${.9*fade*u})`:`rgba(255,255,255,${.6*fade*u})`;ctx.lineWidth=(f.zan?3:2)+u*(f.zan?9:6);ctx.lineCap='round';line(pts[j-1][0],pts[j-1][1],pts[j][0],pts[j][1])}}
+  }
+  for(const n of RIG.order)SKIN[n](B[n],k);
+  if(f.act==='stun'||f.act==='down'){const h=B.head;ctx.fillStyle='#ffc94d';for(let i=0;i<3;i++){const a=time*6+i*2.1;ctx.beginPath();ctx.arc(h.x1+Math.cos(a)*15,h.y1-12+Math.sin(a)*4,2.6,0,7);ctx.fill()}}
+  ctx.restore();
+}
+/* killing blow: white flash, slash streak across the screen, zoom toward the hit, dark vignette, big 一本 */
+function killFx(F,rdt){
+  const k=F.kill;if(!k||k.pend)return null;k.t+=rdt;
+  const z=k.t<.18?1+.4*easeOut(k.t/.18):k.t<1.3?1.4-.08*(k.t-.18):Math.max(1,1.31-(k.t-1.3)*1.2);
+  return {k,z,cx:k.x+20,cy:GY-60};
+}
+function killOverlay(K){
+  const {k}=K,t=k.t;
+  if(t<1.6){ctx.fillStyle=`rgba(0,0,0,${.45*Math.min(1,t/.15)*Math.max(0,Math.min(1,(1.6-t)/.3))})`;ctx.fillRect(-VW,-VH*3,VW*3,VH*4);
+    const g=ctx.createRadialGradient(VW/2,VH/2,80,VW/2,VH/2,380);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.6*Math.max(0,Math.min(1,(1.6-t)/.3))})`);ctx.fillStyle=g;ctx.fillRect(-VW,-VH*3,VW*3,VH*4)}
+  if(t<.7){const a=Math.max(0,1-t/.7),w=34*a+2,dy=k.line==='high'?-1:k.line==='low'?.25:-.45;ctx.save();ctx.translate(K.cx,K.cy);ctx.rotate(Math.atan(dy));
+    const L=VW*1.2*Math.min(1,t/.08);ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.beginPath();ctx.moveTo(-L,0);ctx.lineTo(0,-w/2);ctx.lineTo(L,0);ctx.lineTo(0,w/2);ctx.fill();
+    ctx.fillStyle=`rgba(255,201,77,${a*.8})`;ctx.fillRect(-L,-1.5,2*L,3);ctx.restore()}
+  if(t<.2){ctx.fillStyle=`rgba(255,255,255,${.85*(1-t/.2)})`;ctx.fillRect(-VW,-VH*3,VW*3,VH*4)}
+  if(t>.15&&t<2.2){const s=t<.35?2.2-1.2*easeOut((t-.15)/.2):1,a=Math.min(1,(t-.15)/.1)*Math.max(0,Math.min(1,(2.2-t)/.4));
+    ctx.save();ctx.translate(VW/2,VH*.36);ctx.scale(s,s);ctx.globalAlpha=a;ctx.font='900 64px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=10;ctx.strokeStyle='#1a0f08';ctx.strokeText('一本',0,0);ctx.fillStyle=COL[k.by];ctx.fillText('一本',0,0);
+    ctx.lineWidth=2;ctx.strokeStyle='#ffc94d';ctx.strokeText('一本',0,0);ctx.restore();ctx.globalAlpha=1}
+}
+function draw(F,time){
+  fit();
+  const rdt=Math.min(.1,Math.max(0,time-(draw.lt??time)));draw.lt=time;
+  const K=killFx(F,rdt);
+  for(const x of F.fx)if(!x.seen){x.seen=1;sfx(x);if(x.k)shake=14;else if(!x.w&&!x.g)shake=Math.max(shake,x.v>=12?10:4)}
+  for(const f of F.f)if(f.flash>0)f.flash=Math.max(0,f.flash-.09);
+  ctx.save();
+  if(K&&K.z>1.001){ctx.translate(K.cx,K.cy);ctx.scale(K.z,K.z);ctx.translate(-K.cx,-K.cy)}
+  if(shake>.2){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}else shake=0;
+  bg(time);
+  const[a,b]=F.f,y=GY+30,l=Math.min(a.x,b.x)+20,r=Math.max(a.x,b.x)+20;
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);line(l,y,r,y);ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='700 13px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.fillText(`距離 ${Math.round(r-l)}`,(l+r)/2,y+16);
+  for(const f of F.f)drawF(f,time,F);
+  for(const x of F.fx){
+    const k=Math.max(0,x.life),cx=x.x+20,cy=GY-58;
+    if(!x.w&&!x.g&&k>.4){ctx.strokeStyle=`rgba(255,240,200,${k})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,(1-k)*(x.v>=12?90:55)+6,0,7);ctx.stroke()}
+    if(!x.w&&!x.g&&k>.55){ctx.strokeStyle='#fff6c8';ctx.lineWidth=2.5;const rr2=(1-k)*60+8;for(let i=0;i<8;i++){const an=i*.785+x.v;line(cx+Math.cos(an)*rr2*.4,cy+Math.sin(an)*rr2*.4,cx+Math.cos(an)*rr2,cy+Math.sin(an)*rr2)}}
+    if(x.k)continue;
+    ctx.globalAlpha=k;ctx.fillStyle=x.w?'#ffc94d':x.g?'#9fd3ff':'#fff';ctx.font=`900 ${x.k?34:x.w?18:20}px "Noto Sans TC",sans-serif`;ctx.textAlign='center';
+    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=4;const t=x.w?x.v:(x.g?'擋 ':'-')+x.v,ty=GY-128-(1-k)*30;ctx.strokeText(t,cx,ty);ctx.fillText(t,cx,ty);
+  }
+  ctx.globalAlpha=1;ctx.restore();
+  if(K)killOverlay(K);
+}
+
+
+
+/* ---------- state ---------- */
+let M={sc:{A:0,B:0},rd:0,wait:0},F=newFight(),running=false,acc=0,last=performance.now(),logN=0,gkey='',paused=false;
+const locked=()=>running||(F.t>0&&!F.over)||M.wait>0;
+const NEED=()=>S.tut?1:S.play==='online'?3:2;
+function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');F.t0=M.tb;logN=0;logEl.textContent=''}
+const mt=()=>M.tb+F.t,atk=()=>M.ab+(F.atk||0);
+const inMatch=()=>!S.tut&&(F.t>0||M.rd>0)&&!M.done;
+/* mode switching during a match: right after any attack, or 10 s after the last switch */
+const swLeft=()=>{if(!inMatch())return 0;if(atk()>M.aSw)return 0;return Math.max(0,10-(mt()-M.sw))};
+const rules=()=>({A:modeRules(),B:S.blue.r});
+const logEl=$('log');
+function msg(t,p,b,fn,b2,fn2){const m=$('msg');if(!t){m.hidden=true;return}m.hidden=false;$('msgT').textContent=t;$('msgP').textContent=p||'';$('msgB').textContent=b||'';$('msgB').hidden=!b;$('msgB').onclick=fn||null;$('msgB2').textContent=b2||'';$('msgB2').hidden=!b2;$('msgB2').onclick=fn2||null}
+function tip(t){$('tip').textContent=t||'';const e=$('edTip');e.textContent=S.tut?(t||''):'';e.hidden=!e.textContent}
+
+function reset(){M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};
+  /* each lesson starts from the default mode it teaches, so old edits can't change the result; lesson 1 always does */
+  M.swUsed=false;
+  if(S.tut){const T=TUTS[S.tut];S.blue=clone(T.blue);if(S.tut===1||!S.tried){S.sel=T.sel;S.modes[T.sel]=clone(MODES[T.sel])}for(let i=1;i<6;i++)S.modes[i]=T.swap&&i===1?clone(WAIT_MODE):null;if(!S.modes[S.sel])S.sel=0}
+  else{if(!S.load.some(x=>x!=null&&S.modes[x]))S.load=[S.modes.findIndex(m=>m),null,null];S.load=S.load.map(x=>x!=null&&S.modes[x]?x:null);if(!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)}
+  if(S.tut);else if(S.play==='story')S.blue=storyBlue(S.storyCur);
+  else if(S.play==='free')S.blue=gauntBlue(S.gaunt.stage);
+  else if(S.play==='online'&&S.blue.modes){S.blue.mi=0;S.blue.r=compile(S.blue.modes[0])}
+  newRound(true);running=false;paused=false;acc=0;logN=0;logEl.textContent='';$('play').textContent='開始';$('stats').textContent='';
+  if(S.tut){S.prompted=false;S.blue=clone(TUTS[S.tut].blue)}
+  idle();renderAll()}
+function idle(){
+  if(S.tut){const T=TUTS[S.tut];msg(T.title,S.tried?'':(T.learn?T.learn+' ':'')+T.intro,'開始',go,S.tried?'':'跳過教學',skipTut);tutTip()}
+  else if(S.play==='story'){const c=STORY[S.storyCur];msg(`第 ${S.storyCur+1} 關・${c.n}`,c.line,'開始',go,'出場模式',openLib);tip('')}
+  else if(S.play==='online'){msg('挑戰 '+S.blue.style,'他輸一回合就換下一個模式。先拿 3 本贏。','開始',go,'回列表',()=>showPage('onPg'));tip('')}
+  else{const g=S.gaunt;msg(`第 ${g.stage} 關`,`對手：${S.blue.style.replace(/^第 \d+ 關・/,'')}。還有 ${g.lives} 次機會。${g.best?`最佳：第 ${g.best} 關。`:''}`,'開始',go,'出場模式',openLib);tip('')}
+}
+function go(){audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
+function pause(){running=false;$('play').textContent='繼續';renderAll()}
+$('play').onclick=()=>{if(running)pause();else go()};
+$('reset').onclick=reset;
+$('newFoe').onclick=()=>{if(S.tut)return;S.blue=designBlue(Math.random);save();reset()};
+
+function lvUp(){return ''}
+function lesson(n,sel,edit){S.tut0=S.tut;S.tut=n;S.tried=!!edit&&n===S.tut0;if(sel!=null)S.sel=sel;S.edit=!!edit;reset()}
+const feintOk=()=>S.modes[1].r.some(r=>r.act==='feint');
+const lineOk=()=>S.modes[2].r.some(r=>r.act==='slash'||r.act==='sweep');
+/* a round ended: score it, then start the next round or end the match */
+function roundEnd(){
+  const w=F.over;if(w==='A'||w==='B')M.sc[w]++;M.rd++;
+  const done=M.sc.A>=NEED()||M.sc.B>=NEED()||w==='T';
+  const t=w==='D'?'相打ち':w==='T'?'時間到':NAME[w]+' 拿下這回合';
+  if(S.play==='online'&&!S.tut&&w==='A'&&S.blue.modes){const ms=S.blue.modes;for(let k=1;k<=6;k++){const j=(S.blue.mi+k)%6;if(ms[j]){S.blue.mi=j;S.blue.r=compile(ms[j]);break}}renderFoe()}
+  if(done){M.wait=F.kill?2.2:1.2;M.end=true}else{M.wait=F.kill?2.2:1.2;M.end=false;tip(`${t}（赤 ${M.sc.A} : ${M.sc.B} 蒼）`)}
+}
+function finish(){
+  running=false;M.wait=0;M.done=true;$('play').textContent='開始';
+  const w=M.sc.A>=NEED()?'A':M.sc.B>=NEED()?'B':'D',t=w==='D'?`時間到，平手（${M.sc.A} : ${M.sc.B}）`:S.tut?(w==='A'?'赤 拿下一本':'蒼 拿下一本'):`${NAME[w]} 獲勝（${M.sc.A} : ${M.sc.B}）`;
+  if(S.tut){
+    const L=TUTS[S.tut],n=S.tut,next=()=>n<NT?lesson(n+1,0):null;
+    if(w==='A'&&(n===1||L.ok(S.modes[0])))S.storyMax=Math.max(S.storyMax,n);
+    if(n===1){if(w==='A')msg('一本！','','下一課',next);else msg('再來一次','','再打一次',()=>{reset();go()})}
+    else if(w==='A'&&L.ok(S.modes[0])){
+      if(n<NT)msg('一本！',L.win,'下一課',next);
+      else{msg('教學完成！','三格全開，招式都學會了。接下來的對手要自己想辦法。','下一關',()=>storyGo(FIRST_FIGHT));tip('')}
+    }
+    else if(L.swap){S.tried=true;const retry=()=>{S.tried=true;S.sel=1;S.edit=false;reset()};msg(w==='A'?'還差一步':'為什麼會輸？',(w==='A'?'':L.why)+L.hint,'再試一次',retry)}
+    else if(w==='A'){S.tried=true;msg('還差一步',L.hint,'去編輯',()=>lesson(n,0,true))}
+    else{S.tried=true;msg('為什麼會輸？',L.why+L.hint,'去編輯',()=>lesson(n,0,true))}
+  }else if(S.play==='story'){
+    const i=S.storyCur,c=STORY[i];
+    if(w==='A'){S.storyMax=Math.max(S.storyMax,i+1);
+      if(i<STORY.length-1)msg(`過關！（${M.sc.A} : ${M.sc.B}）`,c.win,'下一關',()=>storyGo(i+1),'回地圖',()=>showPage('storyPg'));
+      else msg('通關！',c.win,'回選單',()=>showPage('home'))}
+    else msg(t,(c.tip?c.tip+' ':'')+'換個模式，或按「編輯」改規則。','再挑戰',()=>{reset();go()},'回地圖',()=>showPage('storyPg'));
+  }else if(S.play==='online'){
+    if(w==='A')S.onW++;else if(w==='B')S.onL++;onRecord();
+    msg(t,w==='A'?'贏了！':'換個模式，或按「編輯」改規則再試。','再挑戰',()=>{reset();go()},'回列表',()=>showPage('onPg'));
+  }else{
+    const g=S.gaunt;
+    if(w==='A'){g.best=Math.max(g.best,g.stage);g.stage++;g.lives=3;msg(`第 ${g.stage-1} 關過關！`,`（${M.sc.A} : ${M.sc.B}）`,'下一關',()=>{reset();go()},'回選單',()=>showPage('home'))}
+    else{g.lives--;
+      if(g.lives>0)msg(t,`還有 ${g.lives} 次機會。換個模式，或改規則再試。`,'再挑戰',()=>{reset();go()},'出場模式',openLib);
+      else{const st=g.stage;g.stage=1;g.lives=3;msg(`止步第 ${st} 關`,`最佳：第 ${g.best} 關。`,'從第 1 關重來',()=>{reset();go()},'回選單',()=>showPage('home'))}}
+  }
+  save();renderAll();
+}
+function tutTip(){
+  if(!S.tut)return;const L=TUTS[S.tut];let t='';
+  if(S.tut>1&&S.tried)t=L.swap?L.hint:L.ok(S.modes[0])?'改好了，按「開始」。':L.hint;
+  tip(t);
+  $('add').classList.toggle('pulse',!!(L.add&&S.tried&&!L.ok(S.modes[0])));
+}
+function tutCheck(){
+  if(S.tut!==1||S.prompted||S.sel!==0||F.f[0].hp>TUT.prompt)return;
+  S.prompted=true;running=false;paused=true;$('play').textContent='繼續';
+  msg('赤一直挨打！為什麼？','蒼的劈砍劍長 92，你的猛劈只有 85，你一走近就先被他劈中。遠刺的劍長 105、出手只要 0.15 秒，能在他劈下來之前先刺到，還會打斷他蓄力。點下面的「模式二 遠刺」換打法。');
+  tip('點「模式二 遠刺」繼續比賽。');renderAll();
+}
+
+/* ---------- loop ---------- */
+function hud(){
+  for(const id of ['A','B']){const el=$('hp'+id).querySelector('.pips'),n=NEED(),h=Array.from({length:n},(_,i)=>`<i class="${i<M.sc[id]?'on':''}"></i>`).join('');if(el.innerHTML!==h)el.innerHTML=h}
+  $('rd').textContent=S.tut?'教學回合':S.play==='free'?`第 ${S.gaunt.stage} 關・剩 ${S.gaunt.lives} 次`:`第 ${M.rd+1} 回合`;
+  $('clock').textContent=Math.max(0,Math.ceil(MATCH_T-mt()));
+  for(;logN<F.log.length;logN++){const e=F.log[logN],d=document.createElement('div');d.className=e.who;const s=document.createElement('span');s.textContent=e.t.toFixed(1)+'s';d.append(s,(e.who==='sys'?'':NAME[e.who]+'：')+e.txt);logEl.append(d)}
+  while(logEl.children.length>200)logEl.firstChild.remove();
+  if(logN&&logEl.dataset.n!=logN){logEl.dataset.n=logN;logEl.scrollTop=logEl.scrollHeight}
+  const[a,b]=F.f;
+  document.querySelectorAll('#rules .rule').forEach((el,i)=>el.classList.toggle('on',running&&i===a.rule));
+  $('els').closest('.els').classList.toggle('on',running&&a.rule===cur().length);
+  document.querySelectorAll('#foeRules li').forEach((el,i)=>el.classList.toggle('on',running&&i===b.rule));
+  const chg=charging();if(chg&&!M.chgTip){M.chgTip=1;tip('蒼衝過來了！現在點第 1 格「劈砍」。')}
+  const k=[running,!!F.over,!F.t,S.sel,S.lvl,paused,Math.ceil(swLeft()),M.rd,chg].join();if(k!==gkey){gkey=k;renderAll()}
+}
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(running&&!F.over){acc+=dt*S.speed;while(acc>=DT&&!F.over&&running){step(F,rules(),S.tut?FIXED:Math.random);acc-=DT}if(F.over)roundEnd()}
+  else if(running&&M.wait>0){const sm=F.kill&&F.kill.t<1.3?.22:1;M.wait-=dt*(sm<1?.6:1);let k=dt*S.speed*sm;while(k>0){step(F,rules(),Math.random);k-=DT}if(M.wait<=0){if(M.end)finish();else{newRound();tip('')}}}
+  for(const x of F.fx)x.life-=dt*1.2;F.fx=F.fx.filter(x=>x.life>0);
+  draw(F,now/1000);hud();
+  requestAnimationFrame(loop);
+}
+
+/* lesson 7: blue has started charging while red is still waiting */
+const charging=()=>S.tut===7&&running&&!F.over&&S.sel===1&&mt()>=5;
+const tutMode=i=>!S.tut||(TUTS[S.tut].modes||[0]).includes(i);
+/* ---------- modes ---------- */
+function renderModes(){
+  const left=Math.ceil(swLeft()),L=loadNow(),open=slotsOpen();
+  $('modes').innerHTML=[0,1,2].map(k=>{const i=L[k],m=i!=null?S.modes[i]:null,lab=`第 ${k+1} 格`;
+    if(k>=open)return`<button class="mode tlock" disabled><span class="no">${lab}</span><span class="mn">🔒</span><span class="md">還沒打開</span></button>`;
+    if(!m)return`<button class="mode empty" data-slot="${k}"${S.tut?' disabled':''}><span class="no">${lab}</span><span class="mn">＋</span><span class="md">待新增</span></button>`;
+    if(left>0&&i!==S.sel)return`<button class="mode cool" data-m="${i}" aria-disabled="true"><span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${left} 秒後可換</span></button>`;
+    const pulse=(charging()&&i===0)||(S.tut===7&&!running&&!F.t&&S.tried&&S.sel===0&&i===1);
+    return`<button class="mode${pulse?' pulse':''}" data-m="${i}" aria-pressed="${i===S.sel}">${svg(ICON[k]||PEN)}<span class="no">${lab}</span><span class="mn">${esc(m.n)}</span><span class="md">${m.r.length||m.d!=='自己設計'?esc(m.d):'空白'}</span></button>`}).join('');
+}
+$('modes').onclick=e=>{
+  const b=e.target.closest('[data-m],[data-slot]');if(!b||b.disabled)return;const i=+b.dataset.m;
+  if(b.dataset.slot!=null){if(locked()){tip('比賽中不能換出場模式，打完或按「重來」再換。');return}openLib(+b.dataset.slot);return}
+  if(i===S.sel)return;
+  const left=Math.ceil(swLeft());if(left>0){tip(`還不能換：等任一方出手，或再等 ${left} 秒。`);return}
+  if(S.tut===7&&running&&F.t>0&&!F.over&&i===0&&S.sel===1)M.swUsed=true;
+  S.sel=i;if(inMatch()){M.sw=mt();M.aSw=atk()}if(F.t>0&&!F.over)say(F,'sys',`赤切換到「${S.modes[i].n}」`);
+  if(!F.t&&!F.over)idle();
+  save();renderAll();
+};
+
+/* ---------- editor ---------- */
+$('preset').innerHTML=Object.entries(PRESETS).map(([k,p])=>`<option value="${k}">${p.n}</option>`).join('');
+$('apply').onclick=()=>{if(locked())return;const k=$('preset').value,m=toMode('','',PRESETS[k].r);S.modes[S.sel].r=m.r;S.modes[S.sel].els=m.els;renderAll();save();tutTip()};
+document.querySelector('#acts tbody').innerHTML=Object.values(ACT).map(a=>`<tr><td>${a.n}</td><td>${a.d}</td><td>${a.cd?a.cd+' 秒':'—'}</td></tr>`).join('')+Object.values(FALLS).map(a=>`<tr><td>跌倒：${a.n}</td><td>${a.d}</td><td>—</td></tr>`).join('')+'<tr><td>擊倒</td><td>劈砍沒被擋住會把對手打飛、落地倒地；撞到牆會反彈</td><td>—</td></tr>';
+$('fall').innerHTML=Object.entries(FALLS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+$('fall').onchange=e=>{S.fall=e.target.value;F.f[0].fall=S.fall;save()};
+const opt=(obj,sel,f=v=>v.n)=>Object.entries(obj).map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${f(v)}</option>`).join('');
+const condName=c=>(CONDS[c.c]||CONDS.always).n;
+/* tutorial lock: only what the lesson teaches can be changed; everything else is fixed */
+const LK=()=>S.tut?(TUTS[S.tut].lock||{}):null;
+const D=ok=>ok?'':' disabled class="tl"';
+const actOpt=(list,sel)=>list.map(k=>`<option value="${k}"${k===sel?' selected':''}>${ACT[k].n}</option>`).join('');
+function condHTML(c,j,can=true){
+  const num=(CONDS[c.c]||{}).num;
+  return `<span class="cc" data-j="${j}">${esc(condName(c))}${num?`<select data-k="op" aria-label="比較"${D(can)}>${opt(OPS,c.op,v=>v)}</select><input type="number" inputmode="numeric" data-k="a" value="${+c.a||0}" aria-label="數值"${D(can)}>${c.op==='bt'?`<span>到</span><input type="number" inputmode="numeric" data-k="b" value="${+c.b||0}" aria-label="數值上限"${D(can)}>`:''}`:''}${can?'<button data-x="delc" aria-label="刪除條件">✕</button>':''}</span>`;
+}
+function ruleHTML(r,i){
+  const lk=LK(),mine=!!r.mine,first=i===0&&!mine;
+  const canC=!lk||mine||(first&&!!lk.cond0),canA=!lk||mine||(first&&!!lk.act0);
+  const list=!lk?null:mine?(lk.acts||[r.act]):first&&lk.act0?lk.act0:[r.act];
+  const cs=r.cs.length?r.cs.map((c,j)=>condHTML(c,j,canC)).join('<span class="and">且</span>'):'<span class="and">一律</span>';
+  return `<li class="rule" data-i="${i}">
+    <div class="ln c">${cs}${canC?'<button class="addc" data-x="addc">＋條件</button>':''}</div>
+    <div class="ln a"><select data-k="act" aria-label="動作"${D(canA)}>${list?actOpt(list,r.act):opt(ACT,r.act)}</select>${lk?'':'<button data-x="up" aria-label="上移">↑</button><button data-x="dn" aria-label="下移">↓</button>'}${!lk||mine?'<button data-x="del" aria-label="刪除規則">✕</button>':''}</div>
+  </li>`;
+}
+function renderEditor(){
+  const ed=$('editor');ed.hidden=!S.edit;
+  if(!S.edit)return;
+  $('edTitle').textContent=`編輯「${S.modes[S.sel].n}」`;$('mname').value=S.modes[S.sel].n;
+  $('rules').innerHTML=cur().map(ruleHTML).join('');
+  $('els').innerHTML=opt(ACT,S.modes[S.sel].els||'idle');
+  const lk=locked();$('ed').disabled=lk;$('lock').hidden=!lk;
+  const tl=LK();$('tutLock').hidden=!tl;$('tutLock').textContent=tl&&!tl.cond0&&!tl.act0&&!tl.add?'這一課不用改規則，關掉回去比賽。':'教學中只開放這一課要改的地方。';
+  $('mname').disabled=!!tl;$('els').disabled=!!tl;$('presetRow').hidden=!!tl;$('add').hidden=!!tl&&!tl.add;$('order').hidden=!!tl;
+  $('fall').value=FALLS[S.fall]?S.fall:'stand';
+}
+function openEditor(){S.edit=true;save();renderEditor();tutTip()}
+function closeEditor(){S.edit=false;$('picker').hidden=true;if(!S.tut&&!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)??0;save();renderEditor();renderModes();tutTip();if(libBack){libBack=false;openLib()}}
+$('editBtn').onclick=()=>S.tut?openEditor():openLib();
+/* ---------- mode library: up to 6 modes, 3 go into the battle slots ---------- */
+let libTarget=null,libBack=false;
+const libTip=t=>{$('libTip').textContent=t||'';$('libTip').hidden=!t};
+function openLib(slot){if(S.tut){openEditor();return}libTarget=slot??null;libTip(locked()?'比賽中只能看，打完或按「重來」再改。':'');renderLib();$('libSh').hidden=false}
+function renderLib(){
+  $('libList').innerHTML=S.modes.map((m,i)=>{
+    if(!m)return`<li class="empty"><button data-nw="${i}">＋ 新增模式</button></li>`;
+    const k=S.load.indexOf(i);
+    return`<li class="${k>=0?'on':''}"><div><b>${esc(m.n)}</b><span>${m.r.length+'條規則・其他就'+esc(ACT[m.els]?.n||'')}</span></div><button class="ld" data-ld="${i}" aria-pressed="${k>=0}">${k>=0?'第 '+(k+1)+' 格':'出場'}</button><button data-ed="${i}">編輯</button></li>`}).join('');
+}
+$('libClose').onclick=()=>{$('libSh').hidden=true;renderAll();if(!F.t&&!F.over)idle()};
+$('libSh').addEventListener('click',e=>{
+  if(e.target.id==='libSh'){$('libClose').click();return}
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.ed!=null){S.sel=+t.dataset.ed;$('libSh').hidden=true;libBack=true;openEditor();return}
+  if(locked()){libTip('比賽中只能看，打完或按「重來」再改。');return}
+  if(t.dataset.nw!=null){const i=+t.dataset.nw;S.modes[i]=blank();const k=libTarget??S.load.indexOf(null);if(k>=0&&S.load[k]==null)S.load[k]=i;S.sel=i;save();$('libSh').hidden=true;libBack=true;openEditor();return}
+  if(t.dataset.ld!=null){const i=+t.dataset.ld,k=S.load.indexOf(i);
+    if(k>=0){if(S.load.filter(x=>x!=null).length<2){libTip('至少要留一格出場。');return}S.load[k]=null;if(S.sel===i)S.sel=S.load.find(x=>x!=null)}
+    else{const tk=libTarget!=null&&S.load[libTarget]==null?libTarget:S.load.indexOf(null);if(tk<0){libTip('3 格都滿了，先取消一個。');return}S.load[tk]=i;libTarget=null}
+    libTip('');save();renderLib();renderModes()}
+});
+$('edClose').onclick=closeEditor;
+$('editor').addEventListener('click',e=>{if(e.target.id==='editor')closeEditor()});
+$('mname').addEventListener('input',e=>{if(locked())return;S.modes[S.sel].n=e.target.value.trim()||'新模式';save();renderModes()});
+$('els').onchange=e=>{if(locked())return;S.modes[S.sel].els=e.target.value;save();tutTip()};
+const changed=()=>{save();tutTip();renderModes()};
+$('rules').addEventListener('change',e=>{
+  if(locked())return;const li=e.target.closest('.rule'),k=e.target.dataset.k;if(!li||!k)return;
+  const r=cur()[+li.dataset.i],cc=e.target.closest('.cc');
+  if(cc){const c=r.cs[+cc.dataset.j];c[k]=e.target.type==='number'?+e.target.value:e.target.value;if(k==='op'&&c.op==='bt'&&!(+c.b))c.b=(+c.a||0)+50;if(k==='op')renderEditor()}
+  else r[k]=e.target.value;
+  changed();
+});
+$('rules').addEventListener('input',e=>{if(locked()||e.target.type!=='number')return;const li=e.target.closest('.rule'),cc=e.target.closest('.cc');if(li&&cc){cur()[+li.dataset.i].cs[+cc.dataset.j][e.target.dataset.k]=+e.target.value;save()}});
+let pickFor=null,d0=null;
+$('rules').addEventListener('click',e=>{
+  const m=e.target.dataset.x;if(!m||locked())return;const L=cur(),i=+e.target.closest('.rule').dataset.i;
+  if(m==='addc'){pickFor=i;openPicker();return}
+  if(m==='delc'){L[i].cs.splice(+e.target.closest('.cc').dataset.j,1)}
+  else if(m==='del')L.splice(i,1);
+  else{const j=m==='up'?i-1:i+1;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]]}
+  renderEditor();changed();
+});
+$('add').onclick=()=>{if(locked())return;pickFor='new';openPicker()};
+/* condition picker: common chips, then a categorized menu */
+$('quick').innerHTML=QUICK.map(([l],i)=>`<button data-q="${i}">${l}</button>`).join('');
+$('cats').innerHTML=CATS.map(([t,ks])=>`<div class="cat"><h3>${t}</h3><div class="chips">${ks.map(k=>`<button data-c="${k}">${CONDS[k].n}</button>`).join('')}</div></div>`).join('');
+function openPicker(){const tl=LK();d0=tl&&tl.chips;$('quick').querySelectorAll('button').forEach(b=>b.hidden=!!d0&&!d0.includes(QUICK[+b.dataset.q][0]));$('picker').hidden=false;$('cats').hidden=true;$('moreBtn').hidden=!!tl;$('pkTitle').textContent=pickFor==='new'?'新規則：先選一個條件':'再加一個條件（要同時成立）'}
+$('moreBtn').onclick=()=>{$('cats').hidden=false;$('moreBtn').hidden=true};
+$('pkClose').onclick=()=>{$('picker').hidden=true};
+$('picker').addEventListener('click',e=>{
+  if(e.target.id==='picker'){$('picker').hidden=true;return}
+  const b=e.target.closest('[data-q],[data-c]');if(!b||locked())return;
+  const c=b.dataset.q!=null?clone(QUICK[+b.dataset.q][1]):C(b.dataset.c,'le',CONDS[b.dataset.c].num?(b.dataset.c==='dist'?100:b.dataset.c==='time'?20:50):0);
+  const L=cur();if(pickFor==='new'){if(S.tut)L.unshift({cs:[c],act:'idle',mine:1});else L.push({cs:[c],act:'idle'})}else if(L[pickFor])L[pickFor].cs.push(c);
+  $('picker').hidden=true;renderEditor();changed();
+  const last=S.tut?$('rules').firstElementChild:$('rules').lastElementChild;if(pickFor==='new'&&last)last.scrollIntoView?.({block:'nearest'});
+});
+/* ---------- foe ---------- */
+const condText=q=>{const c=CONDS[q.c]||CONDS.always;return c.num?`${c.n} ${q.op==='bt'?`介於 ${+q.a} 到 ${+q.b}`:`${OPS[q.op]} ${+q.a}`}`:c.n};
+const ruleText=r=>`如果 ${esc((r.cs?r.cs.map(condText).join(' 且 ')||'一律':condText(r)))}，就 <em>${esc(ACT[r.act]?.n||'')}</em>`;
+function renderFoe(){
+  $('foeName').textContent='蒼・'+S.blue.style;$('foeDesc').textContent=S.blue.desc+` 架勢：${LINE[S.blue.st||'mid']}。`;$('foeTag').textContent='蒼・'+S.blue.style;
+  $('foeRules').innerHTML=S.blue.r.map(r=>`<li>${ruleText(r)}</li>`).join('');
+  const show=S.peek||!!F.over;$('foeCard').classList.toggle('covered',!show);
+  $('peek').textContent=S.peek?'蓋起來':'偷看規則';
+}
+$('menuBtn').onclick=()=>{$('menu').hidden=false};$('mnClose').onclick=()=>{$('menu').hidden=true};$('menu').addEventListener('click',e=>{if(e.target.id==='menu')$('menu').hidden=true});
+$('peek').onclick=()=>{S.peek=!S.peek;save();renderFoe()};
+
+function renderAll(){
+  $('lv').textContent='Lv '+S.lvl;renderModes();renderEditor();renderFoe();
+  $('newFoe').hidden=true;$('sim').disabled=!!S.tut;if(S.tut&&!running)tutTip();
+}
+function speedUI(){document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.speed))}
+$('speed').onclick=e=>{const s=+e.target.dataset.s;if(s){S.speed=s;speedUI();save()}};
+$('sim').onclick=()=>{
+  const n=100,w={A:0,B:0,D:0};
+  for(let i=0;i<n;i++)w[playMatch(modeRules(),S.blue,Math.random)]++;
+  const p=k=>w[k]/n*100;
+  $('stats').innerHTML=`「${esc(S.modes[S.sel].n)}」對這個蒼打 100 場（五戰三勝）：赤贏 ${w.A}、蒼贏 ${w.B}、沒分出勝負 ${w.D}<div class="w"><i style="width:${p('A')}%;background:var(--red)"></i><i style="width:${p('D')}%;background:#666"></i><i style="width:${p('B')}%;background:var(--blue)"></i></div>`;
+};
+$('tutBtn').onclick=()=>showPage('storyPg');
+const _oldTut=()=>{const keep={speed:S.speed,modes:S.userModes||S.modes,fall:S.fall,snd:S.snd};S=fresh();S.speed=keep.speed;S.fall=keep.fall;S.snd=keep.snd;S.userModes=keep.modes;S.modes=clone(DEF_MODES);$('menu').hidden=true;save();speedUI();reset()};
+
+/* ---------- pages: home menu, story map, online ---------- */
+function showPage(id){if(running)pause();for(const p of ['home','storyPg','onPg'])$(p).hidden=p!==id;$('menu').hidden=true;
+  if(id==='home'){$('goStory').classList.toggle('hi',S.storyMax<STORY.length);$('storySub').textContent=S.storyMax?`已過 ${Math.min(S.storyMax,STORY.length)} / ${STORY.length} 關`:'跟師父學招，一路打上本堂';$('freeSub').textContent=S.gaunt.best?`最佳：第 ${S.gaunt.best} 關・每關 3 次機會`:'一關一個新對手，每關 3 次機會'}
+  if(id==='storyPg')renderChap();
+  if(id==='onPg')openOnline();
+}
+const hidePages=()=>{for(const p of ['home','storyPg','onPg'])$(p).hidden=true};
+function leaveTut(){if(S.tut){S.tut=0;S.modes=S.userModes||clone(DEF_MODES);delete S.userModes;S.sel=0;S.edit=false}}
+function skipTut(){S.storyMax=Math.max(S.storyMax,FIRST_FIGHT);storyGo(FIRST_FIGHT)}
+function startTut(){if(S.tut){hidePages();reset();return}const keep={speed:S.speed,modes:S.userModes||S.modes,fall:S.fall,snd:S.snd,play:S.play,storyMax:S.storyMax,nick:S.nick,pub:S.pub,onW:S.onW,onL:S.onL};S={...fresh(),...keep};S.userModes=keep.modes;S.modes=clone(DEF_MODES);save();speedUI();hidePages();reset()}
+function storyGo(i){const c=STORY[i];S.play='story';S.storyCur=i;
+  if(c.lesson){if(!S.tut)S.userModes=S.modes,S.modes=clone(DEF_MODES);S.tut=c.lesson;S.tried=false;S.edit=false;save();hidePages();reset();return}
+  leaveTut();save();hidePages();reset()}
+function renderChap(){$('chap').innerHTML=STORY.map((c,i)=>{const open=i<=S.storyMax;return`<button data-ch="${i}" class="${i<S.storyMax?'done':i===S.storyMax?'next':''}"${open?'':' disabled'}><b>${i+1}・${c.n}</b><span>${open?c.foe+(c.lesson?'（教學）':''):'🔒'}${i<S.storyMax?' ✓':''}</span></button>`}).join('');$('skipBtn').hidden=S.storyMax>=FIRST_FIGHT}
+$('skipBtn').onclick=skipTut;
+$('chap').onclick=e=>{const b=e.target.closest('[data-ch]');if(b&&!b.disabled)storyGo(+b.dataset.ch)};
+$('home').onclick=e=>{const g=e.target.closest('[data-go]')?.dataset.go;if(!g)return;
+  if(g==='story')showPage('storyPg');
+  else if(g==='free'){leaveTut();S.play='free';save();hidePages();reset()}
+  else if(g==='online')showPage('onPg')};
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showPage('home'));
+$('homeBtn').onclick=()=>showPage('home');
+/* online: everyone signed in reads all builds; each person writes only their own (builds/<their id>) */
+let DB=null,ME=null,onRows=[];
+const onSt=t=>{$('onSt').textContent=t};
+async function dbReady(){if(DB&&ME)return true;if(!window.claude?.use)return false;try{DB=await claude.use('db');const u=await claude.use('user');ME=u?await u.id():null}catch(e){DB=null}return !!(DB&&ME)}
+async function openOnline(){
+  $('nick').value=S.nick||'';onSt('連線中…');$('onList').innerHTML='';
+  if(!await dbReady()){onSt('這裡沒辦法連線：要在 Claude 登入後開這個頁面。');return}
+  let done=false;const to=setTimeout(()=>{if(!done)onSt('連不上，等一下再試。')},10000);
+  try{const q=await DB.collection('builds').limit(40).get();done=true;clearTimeout(to);
+    onRows=q.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r&&Array.isArray(r.modes)).map(r=>({id:r.id,name:String(r.name||'無名').slice(0,8),modes:cleanModes(r.modes),at:+r.at||0})).filter(r=>r.modes.some(m=>m));
+    renderOn();roundRobin()}
+  catch(e){done=true;clearTimeout(to);onSt('讀取失敗，等一下再試。')}
+}
+/* one simulated match between two builds: each side opens with its first mode and moves to its next mode after losing a round */
+function playBuild(ma,mb,rng){
+  const pick=(ms,i)=>{for(let k=1;k<=ms.length;k++){const j=(i+k)%ms.length;if(ms[j])return j}return i};
+  let ia=pick(ma,-1),ib=pick(mb,-1),t0=0,rd=0;const sc={A:0,B:0};
+  while(sc.A<3&&sc.B<3&&t0<MATCH_T&&rd<15){const F=newFight(true,GAPS[rd%GAPS.length],'mid');F.t0=t0;const rr={A:compile(ma[ia]),B:compile(mb[ib])};
+    while(!F.over)step(F,rr,rng);t0+=F.t;rd++;if(F.over==='A'){sc.A++;ib=pick(mb,ib)}else if(F.over==='B'){sc.B++;ia=pick(ma,ia)}}
+  return sc.A>=3?'A':sc.B>=3?'B':'D';
+}
+/* round robin: every pair plays 3 simulated matches with a fixed seed, so everyone sees the same table */
+let rrRun=0;
+function roundRobin(){
+  const run=++rrRun,rows=onRows,pairs=[];for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++)pairs.push([i,j]);
+  rows.forEach(r=>{r.w=0;r.l=0;r.d=0});if(!pairs.length){renderOn();return}
+  let p=0;onSt(`模擬中… 0 / ${pairs.length} 組`);
+  const tick=()=>{if(run!==rrRun)return;const end=Math.min(pairs.length,p+6);
+    for(;p<end;p++){const[i,j]=pairs[p],a=rows[i],b=rows[j];for(let g=0;g<3;g++){const rng=seeded(hashStr(a.id+'|'+b.id+'|'+g+'|'+a.at+'|'+b.at));const res=playBuild(a.modes,b.modes,rng);if(res==='A'){a.w++;b.l++}else if(res==='B'){b.w++;a.l++}else{a.d++;b.d++}}}
+    if(p<pairs.length){onSt(`模擬中… ${p} / ${pairs.length} 組`);setTimeout(tick,0)}else{rows.sort((x,y)=>(y.w-y.l)-(x.w-x.l)||y.w-x.w);renderOn(true)}};
+  setTimeout(tick,0);
+}
+const hashStr=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+function renderOn(ranked){
+  const L=$('onList');L.innerHTML='';
+  if(!onRows.length){onSt('還沒有人交出模式。你可以當第一個。');return}
+  if(ranked)onSt(onRows.length<2?'至少要 2 個人才能排名。':`排名：每兩人電腦模擬 3 場（五戰三勝），共 ${onRows.length} 人。`);
+  onRows.forEach((r,k)=>{const li=document.createElement('li');if(r.id===ME)li.className='mine';
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=`${ranked?k+1+'. ':''}${r.name}${r.id===ME?'（你）':''}`;
+    const rec=document.createElement('span');rec.className='rec';rec.textContent=ranked?`${r.w} 勝 ${r.l} 敗${r.d?' '+r.d+' 和':''}`:'';
+    li.append(nm,rec);
+    if(r.id!==ME){const b=document.createElement('button');b.textContent='挑戰';b.onclick=()=>onFight(r);li.append(b)}
+    L.append(li)});
+}
+function onFight(r){const modes=r.modes;const first=modes.findIndex(m=>m);if(first<0)return;
+  leaveTut();S.play='online';S.blue={style:r.name,desc:'玩家的模式，輸一回合就換下一個。',st:'mid',modes,mi:first,r:compile(modes[first])};save();hidePages();reset()}
+$('pubBtn').onclick=async()=>{
+  const n=$('nick').value.trim().slice(0,8);if(!n){onSt('先輸入你的名字。');$('nick').focus();return}
+  const mine=S.load.map(i=>i!=null?S.modes[i]:null);
+  if(!mine.some(m=>m&&m.r.length)){onSt('先在出場的模式裡寫至少一條規則。');return}
+  if(!await dbReady()){onSt('這裡沒辦法連線：要在 Claude 登入後開這個頁面。');return}
+  S.nick=n;save();onSt('交出中…');$('pubBtn').disabled=true;
+  try{await DB.doc('builds/'+ME).set({name:n,modes:cleanModes(mine),at:Date.now()});S.pub=true;save();openOnline()}
+  catch(e){onSt('交不出去：這個頁面的擁有者要先在「分享」把你加成可以編輯的人。')}
+  $('pubBtn').disabled=false};
+$('onTabs').onclick=e=>{const t=e.target.dataset.tab;if(!t)return;$('onTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('rrBox').hidden=t!=='rr';$('onList').hidden=t!=='rr';$('rtBox').hidden=t!=='rt'};
+function onRecord(){save()}
+
+const h=window.claude?.hot;
+h?.snapshot(()=>S);
+const boot=d=>{if(d&&d.v===4)S={...S,...d};$('sndBtn').textContent='音效：'+(S.snd?'開':'關');speedUI();reset();showPage('home');requestAnimationFrame(t=>{last=t;loop(t)})};
+h?.ready?h.ready(boot):boot(h?.data);
+}
+</script>
+</body>
+</html>
