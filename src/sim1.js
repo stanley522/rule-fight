@@ -13,9 +13,9 @@ const ACT={
   slideout:{n:'滑步退',d:'貼地快速滑退約 60',lock:.24,sp:-280,mt:.21},
   dash:{n:'衝刺',d:'猛衝約 140，衝完有空檔',cd:1.4,lock:.45,sp:470,mt:.3},
   stutter:{n:'頓步',d:'往前一踏又收回，打亂節奏',lock:.3,sp:220,sp2:-220,mt:.1},
-  thrust:{n:'刺擊（中段）',d:'快刺，前搖 0.15 秒，刺擊距離 105，打中段',cd:.6,wind:.15,rec:.3,reach:105,line:'mid',pose:'thrust'},
-  slash:{n:'劈砍（上段）',d:'舉劍往頭劈下，前搖 0.32 秒，揮刀距離 90，打上段',cd:1,wind:.32,rec:.4,reach:95,line:'high',pose:'slash'},
-  sweep:{n:'掃腿（下段）',d:'低砍腳，前搖 0.25 秒，劍長 85，打下段',cd:1,wind:.25,rec:.4,reach:85,line:'low',pose:'sweep'},
+  thrust:{n:'刺擊（中段）',d:'快刺，前搖 0.15 秒，距離 75～105 一刀斃命，打中段',cd:.6,wind:.15,rec:.3,reach:105,line:'mid',pose:'thrust'},
+  slash:{n:'劈砍（上段）',d:'舉劍往頭劈下，前搖 0.32 秒，距離 50～88 一刀斃命，打上段',cd:1,wind:.32,rec:.4,reach:95,line:'high',pose:'slash'},
+  sweep:{n:'掃腿（下段）',d:'低砍腳，前搖 0.25 秒，距離 45～80 一刀斃命，打下段',cd:1,wind:.25,rec:.4,reach:85,line:'low',pose:'sweep'},
   lunge:{n:'弓步突刺（中段）',d:'前搖時往前踏約 90 再刺，打中段',cd:1.6,wind:.22,rec:.45,reach:100,lunge:410,line:'mid',pose:'thrust'},
   feint:{n:'假動作',d:'做出要刺的樣子 0.2 秒但不出手，引對手反應；之後 0.2 秒有空檔',cd:.9,wind:.2,rec:.2,fake:1,pose:'thrust'},
   guard:{n:'架劍',d:'舉劍防守 0.4 秒，只擋得住「跟自己架勢同一段」的攻擊',lock:.4},
@@ -25,6 +25,10 @@ const ACT={
   stlow:{n:'換下段架勢',d:'架勢改下段（擋掃腿）',lock:.12,st:'low'}
 };
 const LINE={high:'上段',mid:'中段',low:'下段'};
+/* sweet spots: an attack only kills when the distance at contact is inside its band.
+   Closer = the hilt shoves them away; farther = the tip only grazes: a short stun (sweep: knockdown). */
+const BAND={thrust:[75,105,'stun'],lunge:[72,100,'stun'],slash:[50,88,'stun'],sweep:[45,80,'down']};
+const GRAZE={stun:.35,down:.6},IMMUNE=.8,REACT=3; /* REACT: frames (0.1 s) before a fighter sees what the opponent does */
 const CONDS={dist:{n:'距離',num:1},inslash:{n:'對手進入揮刀距離'},inthrust:{n:'對手進入刺擊距離'},opatk:{n:'對手出手前搖'},opfeint:{n:'對手剛假動作'},oprec:{n:'對手收招中（空檔）'},opstun:{n:'對手僵住'},
   opapp:{n:'對手正在靠近'},opret:{n:'對手正在後退'},opguard:{n:'對手在架劍'},opparry:{n:'對手在招架'},
   ophigh:{n:'對手上段架勢'},opmid:{n:'對手中段架勢'},oplow:{n:'對手下段架勢'},myparry:{n:'我的招架冷卻中'},
@@ -57,7 +61,7 @@ function cond(r,f,o,F){
   let v;
   switch(r.c){
     case'dist':v=Math.abs(f.x-o.x);break;
-    case'inslash':return Math.abs(f.x-o.x)<=REACH.slash;
+    case'inslash':return Math.abs(f.x-o.x)<=BAND.slash[1]; /* 揮刀距離 = slash's killing range */
     case'inthrust':return Math.abs(f.x-o.x)<=REACH.thrust;
     case'opatk':return o.phase==='wind';
     case'opfeint':return false; /* removed: nobody can tell a feint from a real attack */
@@ -77,7 +81,9 @@ function cond(r,f,o,F){
   return r.op==='ge'?v>=a:r.op==='le'?v<=a:(v>=Math.min(a,b)&&v<=Math.max(a,b));
 }
 const ruleOk=(r,f,o,F)=>r.cs?r.cs.every(c=>cond(c,f,o,F)):cond(r,f,o,F);
-function decide(f,o,rules,F){
+/* what f sees of o: o's actions as they were REACT frames ago (distance stays current) */
+function seen(o,F){const h=F.hist&&F.hist[o.id];if(!h||!h.length)return o;return Object.assign(Object.create(o),h[Math.max(0,h.length-1-REACT)])}
+function decide(f,o,rules,F){o=seen(o,F);
   for(let i=0;i<rules.length;i++){const r=rules[i];if(ACT[r.act]&&!(f.cd[r.act]>0)&&ruleOk(r,f,o,F))return[r.act,i,r.then]}
   return['idle',-1];
 }
@@ -95,9 +101,15 @@ function start(F,f,o,act,i,rng,then,queued){
 }
 /* resolve a strike: parry beats any line, guard beats its own line, otherwise one clean hit wins the round */
 function strike(F,f,o,A){
-  if(o.act==='parry'){f.q=[];f.stun=.6;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
+  if(o.act==='parry'){f.q=[];f.stun=f.stun0=.6;f.downS=false;f.act='stun';f.phase=null;f.t=0;f.kbv=-f.dir*30;F.stop=.1;F.fx.push({x:o.x,y:0,v:'招架',w:1,life:1});say(F,o.id,'招架成功！對手僵住');return 'parry'}
   if(o.act==='guard'&&o.st===A.line){o.kbv=f.dir*90;F.stop=.07;F.fx.push({x:o.x,y:0,v:'擋',g:1,life:1});say(F,o.id,`架劍擋下${LINE[A.line]}`);return 'block'}
   if(NOCTL[o.act])return 'miss';
+  const B=BAND[f.act];
+  if(B){const d=Math.abs(f.x-o.x);
+    if(d<B[0]){o.kbv=f.dir*320;f.kbv=-f.dir*120;F.stop=.05;F.fx.push({x:o.x,y:0,v:'推開',g:1,p:1,life:1});say(F,f.id,`${A.n}太近，只把對手推開`);return 'push'}
+    if(d>B[1]){if(o.stun>0||o.immune>0){say(F,f.id,`${A.n}擦過`);return 'miss'}
+      o.q=[];o.stun=o.stun0=GRAZE[B[2]];o.downS=B[2]==='down';o.act='stun';o.phase=null;o.t=0;o.kbv=f.dir*40;o.immNext=1;F.stop=.06;o.flash=.6;
+      F.fx.push({x:o.x,y:0,v:B[2]==='down'?'擊倒':'擊暈',w:1,life:1});say(F,f.id,B[2]==='down'?`${A.n}擦到腳，對手倒地`:`${A.n}劍尖擦到，對手暈眩`);return 'stun'}}
   /* the decision is made now, but the body reacts only when the blade visibly lands (CONTACT later) */
   o.hp=0;o.q=[];o.dying=CONTACT;o.killer=f.dir;
   if(!F.kill)F.kill={x:(f.x+o.x)/2,by:f.id,line:A.line,t:0,pend:1};f.zan=1;
@@ -114,7 +126,7 @@ function step(F,rules,rng){
     return;
   }
   if(F.stop>0){F.stop-=DT;return}
-  F.t+=DT;
+  F.t+=DT;F.hist=F.hist||{A:[],B:[]};for(const f of F.f){const h=F.hist[f.id];h.push({act:f.act,phase:f.phase,vel:f.vel,st:f.st,stun:f.stun});if(h.length>8)h.shift()}
   const[a,b]=F.f;a.dir=b.x>a.x?1:-1;b.dir=-a.dir;
   for(const f of F.f){for(const k in f.cd)f.cd[k]-=DT}
   const dec=F.f.map(f=>{const o=f===a?b:a;if(!(f.stun<=0&&f.t<=0&&!NOCTL[f.act]))return null;
@@ -125,7 +137,8 @@ function step(F,rules,rng){
   for(const f of F.f){
     const o=f===a?b:a;
     f.x+=f.kbv*DT;f.kbv*=.75;if(Math.abs(f.kbv)<5)f.kbv=0;
-    if(f.stun>0){f.mv=0;f.stun-=DT;if(f.stun<=0){f.act='idle';f.rule=-1}continue}
+    if(f.immune>0)f.immune-=DT;
+    if(f.stun>0){f.mv=0;f.stun-=DT;if(f.stun<=0){f.act='idle';f.rule=-1;f.downS=false;if(f.immNext){f.immune=IMMUNE;f.immNext=0}}continue}
     const A=ACT[f.act];f.el+=DT;f.t-=DT;
     const tgt=f.act==='fwd'?110:f.act==='creep'?60:f.act==='back'?-85:0;
     f.mv+=(tgt-f.mv)*Math.min(1,DT*(tgt?12:16)); /* snappier start and stop */f.x+=f.dir*f.mv*DT;

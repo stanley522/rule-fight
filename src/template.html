@@ -58,6 +58,9 @@ canvas{display:block;width:100%;height:100%;position:absolute;inset:0;box-shadow
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #tip{margin:0 2px;color:var(--gold);font-size:14px;line-height:1.35;height:2.7em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;flex:none}
 /* modes */
+.modes.w2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wcol{background:var(--panel,#1b2130);border-radius:10px;padding:6px 8px;overflow:hidden;font-size:12px;line-height:1.35;border-top:3px solid var(--c)}
+.wcol b{display:block;font-size:13px;margin-bottom:2px}.wcol ol{margin:0;padding-left:16px}.wcol li{opacity:.6}.wcol li.on{opacity:1;color:var(--c);font-weight:600}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:6px;flex:1 1 auto;min-height:clamp(60px,12dvh,110px);max-height:150px}
 .mode{min-height:0;height:auto;display:grid;align-content:center;justify-items:center;gap:1px;transition:transform .12s,box-shadow .2s;box-shadow:0 4px 0 #11152c;padding:2px 4px;overflow:hidden;border-radius:16px;border:2px solid var(--line);background:linear-gradient(180deg,#273064,#1d2449);text-align:center;line-height:1.2}
 .mode .no{font-size:12px;color:var(--mute);font-weight:700}
@@ -305,10 +308,20 @@ td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:start}
   </div>
   <ol id="onList" hidden></ol>
 </div></div>
+<div class="sheet" id="watchSh" hidden role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="sheetIn">
+    <div class="shHead"><h2 id="wTitle">模擬觀戰</h2><button class="ghost" id="wClose">關閉</button></div>
+    <p class="hint">挑兩種模擬用的打法，看它們實際對打。下方會亮出雙方正在用哪一條規則。</p>
+    <label class="fallrow">赤<select id="wA" aria-label="赤的打法"></select></label><p class="hint" id="wAd"></p>
+    <label class="fallrow">蒼<select id="wB" aria-label="蒼的打法"></select></label><p class="hint" id="wBd"></p>
+    <p id="wOdds"></p>
+    <div class="row"><button class="go" id="wGo">開始觀戰</button><button id="wRand">隨機一組</button></div>
+  </div>
+</div>
 <div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mnTitle">
   <div class="sheetIn">
     <div class="shHead"><h2 id="mnTitle">更多</h2><button class="ghost" id="mnClose">關閉</button></div>
-    <div class="row"><button id="guideBtn">招式解說</button><button id="reset">重來這場</button><button id="sim">模擬 100 場</button><button id="newFoe" hidden>換對手</button></div>
+    <div class="row"><button id="guideBtn">招式解說</button><button id="reset">重來這場</button><button id="sim">模擬 100 場</button><button id="watchBtn">模擬觀戰</button><button id="newFoe" hidden>換對手</button></div>
     <div id="stats"></div>
 <section class="card" id="foeCard">
   <h2>對手：<span id="foeName"></span></h2>
@@ -349,23 +362,23 @@ const WAIT_MODE={n:'等待',d:'站著不出手',r:[],els:'idle'};
 const AGROUP=[['移動',['idle','fwd','creep','back','halfin','halfout','slidein','slideout','dash','stutter','dashb']],['攻擊',['slash','thrust','sweep','lunge','feint']],['防守',['guard','parry','sthigh','stmid','stlow']]];
 const ATTACKS=['slash','thrust','sweep','lunge'];
 const compile=m=>m?m.r.concat([{cs:[],act:m.els||'idle'}]):[{cs:[],act:'idle'}];
-const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 115',C('dist','le',115)],['對手出手前搖',C('opatk')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
+const QUICK=[['對手進入揮刀距離',C('inslash')],['對手進入刺擊距離',C('inthrust')],['距離 ≤ 105',C('dist','le',105)],['對手出手前搖',C('opatk')],['對手收招中',C('oprec')],['對手僵住',C('opstun')],['對手中段架勢',C('opmid')],['對手正在靠近',C('opapp')]];
 const CATS=[['距離',['inslash','inthrust','dist']],['對手動作',['opatk','oprec','opstun','opguard','opparry','opapp','opret']],['對手架勢',['ophigh','opmid','oplow']],['自己狀態',['myparry','wall']],['時間',['time']]];
 /* tutorial: every lesson edits 模式一 (starts as 對手進入揮刀距離 → 劈砍, else 前進); default loses, one change wins */
 const has=(m,c,acts)=>m.r.some(r=>(!c||r.cs.some(q=>q.c===c))&&acts.includes(r.act));
 const TUTS={
   1:{title:'第一刀',intro:'按開始。',blue:{style:'莽撞劍士',desc:'直直衝上來。',st:'mid',r:[R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}},
-  2:{title:'第 2 課：先出手',lock:{cond0:1,chips:['對手進入揮刀距離','距離 ≤ 115']},intro:'這個蒼比較早揮刀。',win:'你比他早出手，先砍到。',why:'他在距離 100 就揮刀，比你早。',hint:'把規則 1 的條件換成「距離 ≤ 115」（✕ 刪掉舊的，再按＋條件），比他早砍。',
-     ok:m=>m.r.some(r=>r.act==='slash'&&r.cs.length&&r.cs.every(q=>q.c==='dist'&&q.op==='le'&&q.a>=110&&q.a<=130)),
-     blue:{style:'急躁劍士',desc:'距離 100 就揮刀。',st:'mid',r:[R('dist','le',100,0,'slash'),R('always','ge',0,0,'fwd')]}},
+  2:{title:'第 2 課：先出手',lock:{cond0:1,chips:['對手進入揮刀距離','距離 ≤ 105']},intro:'這個蒼比較早揮刀。',win:'你比他早出手，先砍到。',why:'他在距離 95 就揮刀，比你早。',hint:'把規則 1 的條件換成「距離 ≤ 105」（✕ 刪掉舊的，再按＋條件），比他早砍。',
+     ok:m=>m.r.some(r=>r.act==='slash'&&r.cs.length&&r.cs.every(q=>q.c==='dist'&&q.op==='le'&&q.a>=98&&q.a<=108)),
+     blue:{style:'急躁劍士',desc:'距離 95 就揮刀。',st:'mid',r:[R('dist','le',95,0,'slash'),R('always','ge',0,0,'fwd')]}},
   3:{title:'第 3 課：換招',learn:'師父教你：刺擊、掃腿。',lock:{act0:['slash','thrust','sweep']},intro:'這個蒼擺上段架勢。',win:'他架上段，你打中段，擋不住。',why:'他架上段，劈砍是上段，剛好被擋。',hint:'把規則 1 的動作改成「刺擊（中段）」或「掃腿（下段）」。',ok:m=>has(m,null,['thrust','sweep']),
      blue:{style:'上段架劍手',desc:'你一出手就架上段，再反擊。',st:'high',r:[R('opatk','ge',0,0,'guard'),R('oprec','ge',0,0,'slash'),R('always','ge',0,0,'idle')]}},
-  4:{title:'第 4 課：招架',learn:'師父教你：招架。',intro:'這個蒼用刺擊，刺得比你劈得遠。',win:'招架成功，他僵住，換你出手。',why:'刺擊距離 105，比你的揮刀距離 90 遠。',hint:'按「＋ 新增規則」，加一條「對手出手前搖 → 招架」。',add:1,lock:{add:1,chips:['對手出手前搖','對手正在靠近'],acts:['idle','parry','back']},ok:m=>has(m,'opatk',['parry']),
+  4:{title:'第 4 課：招架',learn:'師父教你：招架。',intro:'這個蒼用刺擊，刺得比你劈得遠。',win:'招架成功，他僵住，換你出手。',why:'刺擊距離 105，比你的揮刀距離 88 遠。',hint:'按「＋ 新增規則」，加一條「對手出手前搖 → 招架」。',add:1,lock:{add:1,chips:['對手出手前搖','對手正在靠近'],acts:['idle','parry','back']},ok:m=>has(m,'opatk',['parry']),
      blue:{style:'刺擊手',desc:'進到刺擊距離就刺。',st:'mid',r:[R('dist','le',105,0,'thrust'),R('always','ge',0,0,'creep')]}},
   5:{title:'第 5 課：假動作',learn:'師父教你：假動作。',intro:'這個蒼會招架。',win:'假動作騙到他的招架，他還在冷卻，擋不住你。',why:'你一出手他就招架，你僵住被反刺。',hint:'按「＋ 新增規則」，加一條「對手進入刺擊距離 → 假動作」。',add:1,lock:{add:1,chips:['對手進入刺擊距離','對手出手前搖'],acts:['idle','feint','thrust']},ok:m=>has(m,null,['feint']),
      blue:{style:'招架手',desc:'等你出手才招架，再反刺。',st:'mid',r:[R('opatk','ge',0,0,'parry'),R('opstun','ge',0,0,'thrust'),R('always','ge',0,0,'idle')]}},
   6:{title:'第 6 課：步法',learn:'師父教你：半步進、半步退。',intro:'這個蒼會從遠處弓步突刺。',win:'他刺空了，收招時被你劈中。',why:'弓步突刺衝得很遠，你走著走著就被刺到。',hint:'按「＋ 新增規則」，加一條「對手出手前搖 → 半步退」。',add:1,lock:{add:1,chips:['對手出手前搖','對手正在靠近'],acts:['idle','halfout','fwd']},ok:m=>has(m,'opatk',['halfout','dashb']),
-     blue:{style:'弓步劍士',desc:'距離 140～185 就弓步突刺。',st:'mid',r:[R('oprec','ge',0,0,'thrust'),R('dist','bt',140,185,'lunge'),R('always','ge',0,0,'creep')]}},
+     blue:{style:'弓步劍士',desc:'距離 165～205 就弓步突刺。',st:'mid',r:[R('oprec','ge',0,0,'thrust'),R('dist','bt',165,205,'lunge'),R('always','ge',0,0,'creep')]}},
   /* switching lesson: neither mode wins alone. Wait while he only parries, switch to 劈砍 when he charges */
   7:{title:'第 7 課：換模式',learn:'第二格打開了。',intro:'這個蒼前 5 秒只等你出手，之後會衝過來。',win:'先等，看他衝過來才換劈砍，先砍到他。',why:'他前 5 秒只等你出手再招架。',hint:'這次用第 2 格「等待」開場，看到他衝過來，馬上點第 1 格「劈砍」。',swap:1,modes:[0,1],ok:()=>!!M.swUsed,
      blue:{style:'沉不住氣的劍士',desc:'前 5 秒只招架，之後衝上來劈。',st:'mid',r:[{cs:[C('time','ge',15),C('opatk')],act:'parry'},R('opstun','ge',0,0,'thrust'),{cs:[C('time','ge',15)],act:'idle'},R('dist','le',60,0,'slash'),R('always','ge',0,0,'fwd')]}}
@@ -423,7 +436,7 @@ $('sndBtn').onclick=()=>{S.snd=!S.snd;$('sndBtn').textContent='音效：'+(S.snd
 /* ---------- state ---------- */
 let M={sc:{A:0,B:0},rd:0,wait:0},F=newFight(),running=false,acc=0,last=performance.now(),logN=0,gkey='',paused=false;
 const locked=()=>S.play==='practice'&&!S.tut?false:(running||(F.t>0&&!F.over)||M.wait>0);
-const NEED=()=>S.tut||S.play==='free'?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
+const NEED=()=>WATCH?2:S.tut||S.play==='free'?1:S.play==='live'?(LIVE?LIVE.best:2):S.play==='online'?3:2;
 const SWCD=3; /* seconds between mode switches unless someone attacked */
 /* every round starts clean: positions, cooldowns, its own 20 s clock, and mode switching free at the start */
 function newRound(first){if(!first&&F){M.tb+=F.t;M.ab+=F.atk||0}F=newFight(false,GAPS[M.rd%GAPS.length],S.blue.st||'mid');M.sw=-SWCD;M.aSw=M.ab;M.swB=-SWCD;M.aSwB=M.ab;logN=0;logEl.textContent=''}
@@ -431,7 +444,42 @@ const mt=()=>F.t,atk=()=>M.ab+(F.atk||0);
 const inMatch=()=>!S.tut&&S.play!=='practice'&&(F.t>0||M.rd>0)&&!M.done;
 /* mode switching during a match: right after any attack, or 10 s after the last switch */
 const swLeft=()=>{if(!inMatch())return 0;if(atk()>M.aSw)return 0;return Math.max(0,SWCD-(mt()-M.sw))};
-const rules=()=>({A:modeRules(),B:S.blue.r});
+let WATCH=null;
+const rules=()=>({A:WATCH?WATCH.a:modeRules(),B:S.blue.r});
+const SM=(rs,els)=>rs.concat([{cs:[],act:els}]);
+const SIMB={'劈砍衝':SM([{cs:[C('inslash')],act:'slash'}],'fwd'),
+ '遠刺':SM([{cs:[C('dist','le',105)],act:'thrust'}],'fwd'),
+ '掃腿':SM([{cs:[C('dist','le',85)],act:'sweep'}],'fwd'),
+ '早劈':SM([{cs:[C('dist','le',115)],act:'slash'}],'fwd'),
+ '招架反擊':SM([{cs:[C('opatk')],act:'parry'},{cs:[C('opstun')],act:'thrust'},{cs:[C('oprec')],act:'thrust'}],'idle'),
+ '招架逼近':SM([{cs:[C('opatk')],act:'parry'},{cs:[C('opstun')],act:'thrust'},{cs:[C('oprec')],act:'thrust'},{cs:[C('dist','le',105)],act:'thrust'}],'creep'),
+ '假動作':SM([{cs:[C('oprec')],act:'thrust'},{cs:[C('opstun')],act:'thrust'},{cs:[C('opparry')],act:'idle'},{cs:[C('dist','le',125)],act:'feint'},{cs:[C('dist','le',104)],act:'thrust'}],'creep'),
+ '弓步':SM([{cs:[C('oprec')],act:'thrust'},{cs:[C('opatk')],act:'halfout'},{cs:[C('dist','bt',140,185)],act:'lunge'}],'creep'),
+ '退步反擊':SM([{cs:[C('opatk')],act:'halfout',then:['thrust']},{cs:[C('dist','le',105)],act:'thrust'}],'creep'),
+ '等他來':SM([{cs:[C('inslash'),C('opapp')],act:'slash'}],'idle'),
+ '架中段':SM([{cs:[C('opatk')],act:'guard'},{cs:[C('oprec')],act:'thrust'},{cs:[C('dist','le',105)],act:'thrust'}],'creep'),
+ '衝刺突襲':SM([{cs:[C('dist','bt',150,200)],act:'dash',then:['thrust']},{cs:[C('dist','le',105)],act:'thrust'}],'fwd'),
+ '頓步誘敵':SM([{cs:[C('oprec')],act:'thrust'},{cs:[C('dist','le',135)],act:'stutter'}],'creep'),
+ '刺暈接劈':SM([{cs:[C('opstun')],act:'slash'},{cs:[C('dist','le',105)],act:'thrust'}],'fwd'),
+ '刺暈接掃':SM([{cs:[C('opstun')],act:'sweep'},{cs:[C('dist','le',105)],act:'thrust'}],'fwd'),
+ '刺接劈連段':SM([{cs:[C('dist','le',105)],act:'thrust',then:['slash']}],'fwd'),
+ '刺尖距離':SM([{cs:[C('dist','bt',85,105)],act:'thrust'},{cs:[C('dist','le',80)],act:'halfout'}],'creep'),
+ '近身劈':SM([{cs:[C('dist','le',78)],act:'slash'},{cs:[C('dist','le',110)],act:'slidein'}],'creep'),
+ '退一步再刺':SM([{cs:[C('dist','le',75)],act:'halfout',then:['thrust']},{cs:[C('dist','bt',85,105)],act:'thrust'}],'creep'),
+ '滑步刺':SM([{cs:[C('dist','le',160)],act:'slidein',then:['thrust']}],'creep')};
+const SIMD={"劈砍衝": "往前走，進揮刀距離就劈。", "遠刺": "往前走，距離 105 就刺。", "掃腿": "往前走，距離 85 就掃腿。", "早劈": "距離 115 就劈，出手太早。", "招架反擊": "站著等，對手出手就招架，再刺。", "招架逼近": "碎步逼近，對手出手就招架，再刺。", "假動作": "碎步逼近，先假刺騙招架，再真刺。", "弓步": "距離 140～185 弓步突刺，對手出手就退。", "退步反擊": "對手出手先退半步再刺。", "等他來": "站著不動，對手衝進揮刀距離才劈。", "架中段": "碎步逼近，對手出手就架中段，再刺。", "衝刺突襲": "遠處衝刺，接著刺擊。", "頓步誘敵": "頓步騙對手出手，再刺。", "刺暈接劈": "先刺，刺暈了就接劈砍。", "刺暈接掃": "先刺，刺暈了就接掃腿。", "刺接劈連段": "刺完直接接劈砍。", "刺尖距離": "只在 85～105 刺，太近就退半步。", "近身劈": "滑步貼近，距離 78 內才劈。", "退一步再刺": "太近先退一步再刺，只在甜蜜距離刺。", "滑步刺": "距離 160 就滑步進再刺。"},SIMN=["劈砍衝", "遠刺", "掃腿", "早劈", "招架反擊", "招架逼近", "假動作", "弓步", "退步反擊", "等他來", "架中段", "衝刺突襲", "頓步誘敵", "刺暈接劈", "刺暈接掃", "刺接劈連段", "刺尖距離", "近身劈", "退一步再刺", "滑步刺"],SIMWR=[[50, 0, 0, 0, 0, 0, 0, 0, 0, 50, 0, 0, 100, 0, 0, 0, 0, 0, 0, 100], [100, 50, 100, 100, 0, 50, 100, 100, 50, 100, 50, 0, 85, 50, 50, 50, 50, 90, 50, 100], [100, 0, 50, 0, 0, 0, 0, 15, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70], [100, 0, 100, 50, 0, 0, 20, 100, 0, 0, 0, 0, 35, 0, 0, 0, 0, 65, 0, 0], [100, 100, 100, 100, 50, 100, 10, 100, 50, 50, 75, 15, 50, 100, 100, 100, 50, 50, 50, 100], [100, 50, 100, 100, 0, 50, 2, 100, 50, 100, 50, 0, 100, 50, 50, 50, 50, 95, 50, 100], [100, 0, 100, 80, 90, 98, 50, 0, 100, 100, 48, 45, 95, 0, 0, 0, 0, 40, 0, 0], [100, 0, 85, 0, 0, 0, 100, 50, 100, 100, 0, 0, 50, 0, 0, 0, 100, 0, 100, 0], [100, 50, 100, 100, 50, 50, 0, 0, 50, 100, 50, 0, 50, 50, 50, 50, 50, 55, 50, 100], [50, 0, 0, 100, 50, 0, 0, 0, 0, 50, 0, 100, 50, 0, 0, 0, 0, 100, 0, 0], [100, 50, 100, 100, 25, 50, 52, 100, 50, 100, 50, 0, 100, 50, 50, 50, 50, 85, 50, 100], [100, 100, 100, 100, 85, 100, 55, 100, 100, 0, 100, 50, 100, 100, 100, 100, 100, 0, 100, 20], [0, 15, 100, 65, 50, 0, 5, 50, 50, 50, 0, 0, 50, 0, 10, 0, 0, 0, 0, 0], [100, 50, 100, 100, 0, 50, 100, 100, 50, 100, 50, 0, 100, 50, 50, 50, 50, 100, 50, 100], [100, 50, 100, 100, 0, 50, 100, 100, 50, 100, 50, 0, 90, 50, 50, 50, 50, 90, 50, 100], [100, 50, 100, 100, 0, 50, 100, 100, 50, 100, 50, 0, 100, 50, 50, 50, 50, 0, 50, 100], [100, 50, 100, 100, 50, 50, 100, 0, 50, 100, 50, 0, 100, 50, 50, 50, 50, 100, 50, 100], [100, 10, 100, 35, 50, 5, 60, 100, 45, 0, 15, 100, 100, 0, 10, 100, 0, 50, 0, 100], [100, 50, 100, 100, 50, 50, 100, 0, 50, 100, 50, 0, 100, 50, 50, 50, 50, 100, 50, 100], [0, 0, 30, 100, 0, 0, 100, 100, 0, 100, 0, 80, 100, 0, 0, 0, 0, 0, 0, 50]];
+const wOdds=(i,j)=>`三戰兩勝模擬 20 場：赤 ${SIMWR[i][j]}%・蒼 ${SIMWR[j][i]}%（平手算一半）`;
+function wFill(){const o=SIMN.map((n,i)=>`<option value="${i}">${n}</option>`).join('');for(const id of ['wA','wB'])if(!$(id).options.length)$(id).innerHTML=o;wDesc()}
+function wDesc(){const i=+$('wA').value,j=+$('wB').value;$('wAd').textContent=SIMD[SIMN[i]];$('wBd').textContent=SIMD[SIMN[j]];$('wOdds').textContent=wOdds(i,j)}
+function openWatch(){if(running)pause();$('menu').hidden=true;wFill();if(WATCH){$('wA').value=WATCH.i;$('wB').value=WATCH.j;wDesc()}$('watchSh').hidden=false}
+function startWatch(i,j){if(S.play==='live'){tip('連線對戰中不能觀戰。');return}
+  if(!WATCH)WATCH={save:clone(S.blue)};Object.assign(WATCH,{i,j,a:SIMB[SIMN[i]],an:SIMN[i]});
+  WATCH.b={style:SIMN[j],desc:SIMD[SIMN[j]],st:'mid',r:SIMB[SIMN[j]]};$('watchSh').hidden=true;reset();go()}
+function endWatch(){if(!WATCH)return;if(running)pause();const sv=WATCH.save;WATCH=null;S.blue=sv;reset();tip('')}
+$('watchBtn').onclick=openWatch;$('wClose').onclick=()=>$('watchSh').hidden=true;
+$('wA').onchange=$('wB').onchange=wDesc;
+$('wRand').onclick=()=>{const n=SIMN.length,i=Math.floor(Math.random()*n);let j=Math.floor(Math.random()*(n-1));if(j>=i)j++;$('wA').value=i;$('wB').value=j;wDesc()};
+$('wGo').onclick=()=>startWatch(+$('wA').value,+$('wB').value);
 const logEl=$('log');
 function msg(t,p,b,fn,b2,fn2){const m=$('msg');if(!t){m.hidden=true;return}m.hidden=false;$('msgT').textContent=t;$('msgP').textContent=p||'';$('msgB').textContent=b||'';$('msgB').hidden=!b;$('msgB').onclick=fn||null;$('msgB2').textContent=b2||'';$('msgB2').hidden=!b2;$('msgB2').onclick=fn2||null}
 function tip(t){$('tip').textContent=t||'';const e=$('edTip');e.textContent=S.tut?(t||''):'';e.hidden=!e.textContent}
@@ -444,6 +492,7 @@ function reset(){M={sc:{A:0,B:0},rd:0,wait:0,tb:0,ab:0,sw:0,aSw:0,done:false};
   if(S.tut);else if(S.play==='story')S.blue=storyBlue(S.storyCur);
   else if(S.play==='free')S.blue=gauntBlue(S.gaunt.stage);
   else if(S.play==='practice'){const L=PRAC();S.prac=(S.prac||0)%L.length;S.blue=clone(L[S.prac])}
+  if(WATCH)S.blue=clone(WATCH.b);
   else if(S.play==='online'&&S.blue.modes){S.blue.mi=S.blue.modes.findIndex(m=>m);S.blue.r=compile(S.blue.modes[S.blue.mi])}
   else if(S.play==='live'&&LIVE&&LIVE.foe)setFoe();
   newRound(true);running=false;paused=false;acc=0;logN=0;logEl.textContent='';$('play').textContent='開始';$('stats').textContent='';
@@ -461,7 +510,7 @@ function idle(){
 }
 const hasAttack=()=>S.load.some(i=>i!=null&&S.modes[i]&&(S.modes[i].r.some(r=>ATTACKS.includes(r.act))||ATTACKS.includes(S.modes[i].els)));
 const noAttackMsg=()=>msg('至少要有一個模式會攻擊','出場的模式裡，加一條會出手的規則（劈砍、刺擊、掃腿或弓步突刺）。','打開模式庫',openLib);
-function go(){if(!S.tut&&!isGuest()&&!(F.t>0)&&!hasAttack()){noAttackMsg();return}audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
+function go(){if(!WATCH&&!S.tut&&!isGuest()&&!(F.t>0)&&!hasAttack()){noAttackMsg();return}audioOn();if(F.over&&!M.wait)reset();running=true;paused=false;msg();$('play').textContent='暫停';renderAll()}
 function pause(){running=false;$('play').textContent='繼續';renderAll()}
 $('play').onclick=()=>{if(isGuest()){tip('房主控制開始。');return}if(S.play==='live'&&!running&&!(F.t>0&&!F.over)){liveStart();return}if(running)pause();else go()};
 $('reset').onclick=()=>{$('menu').hidden=true;if(S.play==='live'){tip('連線對戰中不能重來。');return}reset()};
@@ -482,6 +531,7 @@ function roundEnd(){
 function finish(){
   running=false;M.wait=0;M.done=true;$('play').textContent='開始';
   const w=M.sc.A>=NEED()?'A':M.sc.B>=NEED()?'B':'D',t=w==='D'?`平手（${M.sc.A} : ${M.sc.B}）`:S.tut?(w==='A'?'赤 拿下一本':'蒼 拿下一本'):`${NAME[w]} 獲勝（${M.sc.A} : ${M.sc.B}）`;
+  if(WATCH){msg(t,`${WATCH.an} 對 ${WATCH.b.style}。${wOdds(WATCH.i,WATCH.j)}`,'再看一場',()=>{reset();go()},'換一組',openWatch);return}
   if(S.tut){
     const L=TUTS[S.tut],n=S.tut,next=()=>n<NT?lesson(n+1,0):null;
     if(w==='A'&&(n===1||L.ok(S.modes[0])))S.storyMax=Math.max(S.storyMax,n);
@@ -540,6 +590,7 @@ function hud(){
   document.querySelectorAll('#rules .rule').forEach((el,i)=>el.classList.toggle('on',running&&i===a.rule));
   $('els').closest('.els').classList.toggle('on',running&&a.rule===cur().length);
   document.querySelectorAll('#foeRules li').forEach((el,i)=>el.classList.toggle('on',running&&i===b.rule));
+  if(WATCH)for(const[c,f]of[['A',a],['B',b]])document.querySelectorAll('#modes .w'+c+' li').forEach((el,i)=>el.classList.toggle('on',running&&i===f.rule));
   const chg=charging();if(chg&&!M.chgTip){M.chgTip=1;tip('蒼衝過來了！現在點第 1 格「劈砍」。')}
   const k=[running,!!F.over,!F.t,S.sel,S.lvl,paused,Math.ceil(swLeft()),M.rd,chg,LIVE?LIVE.bl+'/'+LIVE.bmi:''].join();if(k!==gkey){gkey=k;renderAll()}
 }
@@ -558,6 +609,9 @@ const charging=()=>S.tut===7&&running&&!F.over&&S.sel===1&&mt()>=5;
 const tutMode=i=>!S.tut||(TUTS[S.tut].modes||[0]).includes(i);
 /* ---------- modes ---------- */
 function renderModes(){
+  $('modes').classList.toggle('w2',!!WATCH);$('editBtn').textContent=WATCH?'結束觀戰':'編輯';
+  if(WATCH){const col=(c,n,r)=>`<div class="wcol" style="--c:${COL[c]}"><b>${NAME[c]}・${esc(n)}</b><ol class="w${c}">${r.map(x=>`<li>${x.cs.length?x.cs.map(condText).map(esc).join(' 且 '):'其他情況'} → ${[x.act,...(x.then||[])].map(a=>esc(ACT[a]?.n||'')).join('→')}</li>`).join('')}</ol></div>`;
+    const h=col('A',WATCH.an,WATCH.a)+col('B',WATCH.b.style,WATCH.b.r);if($('modes').innerHTML!==h)$('modes').innerHTML=h;return}
   if(isGuest())return renderGuestModes();
   const left=Math.ceil(swLeft()),L=loadNow(),open=slotsOpen();
   $('modes').innerHTML=[0,1,2].map(k=>{const i=L[k],m=i!=null?S.modes[i]:null,lab=`第 ${k+1} 格`;
@@ -624,7 +678,7 @@ function renderEditor(){
 }
 function openEditor(){S.edit=true;save();renderEditor();tutTip()}
 function closeEditor(){S.edit=false;$('picker').hidden=true;if(!S.tut&&!S.load.includes(S.sel))S.sel=S.load.find(x=>x!=null)??0;save();renderEditor();renderModes();tutTip();if(libBack){libBack=false;openLib()}}
-$('editBtn').onclick=()=>S.tut?openEditor():openLib();
+$('editBtn').onclick=()=>WATCH?endWatch():S.tut?openEditor():openLib();
 /* ---------- move guide: plain tips, plus real numbers read from the engine ---------- */
 const TIPS={
   idle:'站著不動，等對手先動。搭配「對手出手前搖」之類的條件來反擊。',
@@ -638,8 +692,8 @@ const TIPS={
   halfin:'一下往前半步，突然進到你的攻擊距離，對手來不及反應。',
   halfout:'一下往後半步。對手出手時用，讓他揮空，接著反擊他的收招。',
   dashb:'一下跳開很遠，躲得掉弓步突刺；冷卻長，不能一直用。',
-  slash:'打上段，威力大但前搖最長，容易被先出手。對手衝過來時最好用；對手架上段會被擋。',
-  thrust:'出手最快、刺得最遠，最萬用的攻擊。對手架中段會被擋。',
+  slash:'打上段，前搖最長，甜蜜距離在中近距離。對手衝過來時最好用；對手架上段會被擋。',
+  thrust:'出手最快、刺得最遠，但要用劍尖刺中才算；靠太近只會把對手推開。對手架中段會被擋。',
   sweep:'打下段，專打架上段或中段的對手。距離最短，要先靠近。',
   lunge:'前搖時往前衝再刺，從很遠就打得到。收招最久，刺空很容易被反擊。',
   feint:'假裝要刺，騙對手招架或架劍；他的招架一冷卻，就是你出手的時機。',
@@ -651,6 +705,7 @@ const sec=v=>v==null?'—':Math.round(v*1000)+' 毫秒';
 function advRows(k){const A=ACT[k],rows=[];
   if(A.wind!=null){rows.push(['前搖',sec(A.wind)+'（出手前的準備）']);if(!A.fake)rows.push(['收招',sec(A.rec)+'（打完的空檔）'])}
   if(REACH[k]||A.reach)rows.push(['攻擊距離',Math.round(REACH[k]??A.reach)+'（雙方站位距離在這以內才打得到）']);
+  if(BAND[k]){const B=BAND[k];rows.push(['一刀斃命',`距離 ${B[0]}～${B[1]}`]);rows.push(['太近',`比 ${B[0]} 近：只把對手推開`]);rows.push(['太遠',`比 ${B[1]} 遠還碰得到：${B[2]==='down'?'擊倒 '+sec(GRAZE.down):'擊暈 '+sec(GRAZE.stun)}，之後 ${sec(IMMUNE)} 不會再被擊暈`])}
   if(A.line)rows.push(['打哪一段',LINE[A.line]+`（對手架劍在${LINE[A.line]}會擋下）`]);
   if(A.lunge)rows.push(['前衝',Math.round(A.lunge*A.wind)+'（前搖時往前衝的距離）']);
   if(A.sp)rows.push(['移動',A.sp2?`往前 ${Math.round(A.sp*A.mt)} 再收回`:Math.round(Math.abs(A.sp)*(A.mt||A.lock))+(A.sp>0?' 往前':' 往後')]);
@@ -671,6 +726,8 @@ function renderGuide(){
     ['連續動作','一條規則可以排 3 個動作，會一個接一個做完才再看規則；被招架或打中就中斷。'],
     ['換模式','比賽中可以換模式：任一方出手後，或距離上次換模式 3 秒後。每回合開始可以直接換。'],
     ['時間',`每回合 ${MATCH_T} 秒，時間到這回合平手。回合之間互不影響。`],
+    ['甜蜜距離',`每種攻擊都有一刀斃命的距離：刺擊 ${BAND.thrust[0]}～${BAND.thrust[1]}、劈砍 ${BAND.slash[0]}～${BAND.slash[1]}、掃腿 ${BAND.sweep[0]}～${BAND.sweep[1]}。太近只會推開，太遠只會擊暈（掃腿是擊倒）。`],
+    ['反應時間',`看到對手的動作要 ${Math.round(REACT/30*1000)} 毫秒才反應得過來，條件是照這麼久以前的樣子判斷（距離除外）。`],
     ['防守','架劍只擋同一段；招架擋任何一段。上段：劈砍，中段：刺擊、弓步突刺，下段：掃腿。']
   ].map(([t,d])=>`<div class="gcard"><b>${t}</b><p>${d}</p></div>`).join('');return}
   $('gList').innerHTML=AGROUP[gTab][1].map(k=>`<div class="gcard" id="g-${k}"><b>${ACT[k].n}</b><p>${TIPS[k]||ACT[k].d}</p>${gAdv?`<dl>${advRows(k).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`:''}</div>`).join('');
@@ -771,7 +828,7 @@ $('picker').addEventListener('click',e=>{
 const condText=q=>{const c=CONDS[q.c]||CONDS.always;return c.num?`${c.n} ${q.op==='bt'?`介於 ${+q.a} 到 ${+q.b}`:`${OPS[q.op]} ${+q.a}`}`:c.n};
 const ruleText=r=>`如果 ${esc((r.cs?r.cs.map(condText).join(' 且 ')||'一律':condText(r)))}，就 <em>${[r.act,...(r.then||[])].map(a=>esc(ACT[a]?.n||'')).join(' → ')}</em>`;
 function renderFoe(){
-  $('hpA').querySelector('.nm').textContent=isGuest()?'赤・'+LIVE.foe.name:'赤';
+  $('hpA').querySelector('.nm').textContent=WATCH?'赤・'+WATCH.an:isGuest()?'赤・'+LIVE.foe.name:'赤';
   $('foeName').textContent='蒼・'+S.blue.style;$('foeDesc').textContent=S.blue.desc+` 架勢：${LINE[S.blue.st||'mid']}。`;$('foeTag').textContent=isGuest()?'蒼・你':'蒼・'+S.blue.style;
   $('foeRules').innerHTML=S.blue.r.map(r=>`<li>${ruleText(r)}</li>`).join('');
   const show=S.peek||!!F.over;$('foeCard').classList.toggle('covered',!show);
@@ -796,7 +853,7 @@ $('tutBtn').onclick=()=>showPage('storyPg');
 const _oldTut=()=>{const keep={speed:S.speed,modes:S.userModes||S.modes,fall:S.fall,snd:S.snd};S=fresh();S.speed=keep.speed;S.fall=keep.fall;S.snd=keep.snd;S.userModes=keep.modes;S.modes=clone(DEF_MODES);$('menu').hidden=true;save();speedUI();reset()};
 
 /* ---------- pages: home menu, story map, online ---------- */
-function showPage(id){if(running)pause();if(S.play==='live'&&id!=='onPg')endLive();if(S.play==='live'&&id==='onPg'&&LIVE&&LIVE.lost)endLive();for(const p of ['home','storyPg','onPg'])$(p).hidden=p!==id;$('menu').hidden=true;
+function showPage(id){if(running)pause();if(WATCH){const sv=WATCH.save;WATCH=null;S.blue=sv}if(S.play==='live'&&id!=='onPg')endLive();if(S.play==='live'&&id==='onPg'&&LIVE&&LIVE.lost)endLive();for(const p of ['home','storyPg','onPg'])$(p).hidden=p!==id;$('menu').hidden=true;
   if(id==='home'){$('goStory').classList.toggle('hi',S.storyMax<STORY.length);$('storySub').textContent=S.storyMax?`已過 ${Math.min(S.storyMax,STORY.length)} / ${STORY.length} 關`:'跟師父學招，一路打上本堂';$('freeSub').textContent=S.gaunt.best?`最佳：第 ${S.gaunt.best} 關・每關 3 次機會`:'一關一個新對手，每關 3 次機會'}
   if(id==='storyPg')renderChap();
   if(id==='onPg')openOnline();

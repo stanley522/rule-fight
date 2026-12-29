@@ -145,7 +145,7 @@ function draw(F,time){
     if(!x.w&&!x.g&&k>.55){ctx.strokeStyle='#fff6c8';ctx.lineWidth=2.5;const rr2=(1-k)*60+8;for(let i=0;i<8;i++){const an=i*.785+x.v;line(cx+Math.cos(an)*rr2*.4,cy+Math.sin(an)*rr2*.4,cx+Math.cos(an)*rr2,cy+Math.sin(an)*rr2)}}
     if(x.k)continue;
     ctx.globalAlpha=k;ctx.fillStyle=x.w?'#ffc94d':x.g?'#9fd3ff':'#fff';ctx.font=`900 ${x.k?34:x.w?18:20}px "Noto Sans TC",sans-serif`;ctx.textAlign='center';
-    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=4;const t=x.w?x.v:(x.g?'擋 ':'-')+x.v,ty=GY-128-(1-k)*30;ctx.strokeText(t,cx,ty);ctx.fillText(t,cx,ty);
+    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=4;const t=x.w||x.p?x.v:(x.g?'擋 ':'-')+x.v,ty=GY-128-(1-k)*30;ctx.strokeText(t,cx,ty);ctx.fillText(t,cx,ty);
   }
   ctx.globalAlpha=1;ctx.restore();
   if(K)killOverlay(K);

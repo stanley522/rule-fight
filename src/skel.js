@@ -36,6 +36,7 @@ const POSE={
   stun:      P(-110,-120,80,60,40, 90,96, 100,90),
   air:       P(-120,-130,-30,-60,-40,50,20, 130,160),
   down:      P(-90,-90, 120,100,80, 90,90, 92,92),
+  sit:       P(-128,-118, 60,20,10,  6,40, 24,70, 21),
   dashf:     P(-74,-80, 40,-6,-18,  50,90, 132,110,2),
   dashb:     P(-100,-96,60,0,-40,  100,96, 70,96,-2),
   sweepWind: P(-96,-92, 70,40,-150, 70,94, 116,98, 2),
@@ -80,7 +81,7 @@ function poseOf(f){
   if(f.act==='down')return POSE.down;
   if(f.act==='air')return POSE.air;
   if(f.act==='getup')return lerpPose(POSE.idle,POSE.down,ease(f.ft/((FALLS[f.fall]||FALLS.stand).getup||.4)));
-  if(f.act==='stun')return lerpPose(IDLE,POSE.stun,Math.min(ease((.6-f.stun)/.12),ease(f.stun/.15)));
+  if(f.act==='stun')return lerpPose(IDLE,f.downS?POSE.sit:POSE.stun,Math.min(ease(((f.stun0||.6)-f.stun)/.1),ease(f.stun/.15)));
   if(STRIKE[f.act]){
     const W=POSE[WIND[f.act]],H=POSE[STRIKE[f.act]];
     if(f.phase==='wind')return lerpPose(IDLE,W,easeOut(f.el/A.wind));
